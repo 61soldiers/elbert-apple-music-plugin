@@ -168,7 +168,10 @@ to install.
 **Session status** (`unconfigured | starting | awaiting_2fa | ready | failed`) belongs to Orchard.
 - `connection.watchStatus()` polls every 4 s while a page holds it.
 - The first `failed` triggers **one silent managed restart** before being shown. It usually means
-  the daemon died inside a live container, and the Apple session itself is still fine.
+  the daemon died inside a live server, and the Apple session itself is still fine. Only while the
+  managed server is **healthy**: during a start nothing answers, and restarting then raced the
+  start (two servers, "Orchard keeps stopping" with a stray one holding the port).
+- Starts are **serialized** (`ensureRunning`): a forced one runs after the one in flight.
 
 ## Behaviour that is load-bearing
 

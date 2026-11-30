@@ -129,7 +129,9 @@ export class ManagedOrchard {
     if (this.backend) return this.backend;
     const platform = await elbert.native.platform();
     const os = platform.os;
-    this.backend = os === 'linux' || os === 'macos' || os === 'windows' || os === 'android' ? new NativeBackend(this, os) : new NoBackend();
+    // `??=`: another call may have made it while this one waited, and two backends
+    // would each start a server without knowing of the other's.
+    this.backend ??= os === 'linux' || os === 'macos' || os === 'windows' || os === 'android' ? new NativeBackend(this, os) : new NoBackend();
     return this.backend;
   }
 
@@ -137,13 +139,18 @@ export class ManagedOrchard {
     return (await this.backendFor()).supported;
   }
 
-  /** Brings the server up, unpacking it on first run. Concurrent calls share one run. */
+  /**
+   * Brings the server up, unpacking it on first run. Concurrent calls share one run; a
+   * forced one runs after it. Two starts at once would each spawn a server, and the one
+   * kept track of would be the one that lost the port.
+   */
   async ensureRunning(force = false): Promise<void> {
     const backend = await this.backendFor();
     if (!backend.supported) return this.set('unsupported');
     if (this.inflight && !force) return this.inflight;
-    const op = backend.ensure(force).finally(() => {
-      this.inflight = null;
+    const run = () => backend.ensure(force);
+    const op: Promise<void> = (this.inflight ? this.inflight.then(run) : run()).finally(() => {
+      if (this.inflight === op) this.inflight = null;
       this.lastVerified = Date.now();
     });
     this.inflight = op;

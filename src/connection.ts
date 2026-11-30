@@ -214,16 +214,17 @@ async function poll() {
     notify();
     return;
   }
+  // Asked before the request: a server that wasn't up yet answers nothing.
+  const serverUp = managed.isHealthy;
   let next = await fetchStatus();
-  // A `failed` session usually means the daemon inside the container died
-  // while the container stayed up; the Apple session itself is still good.
-  // One quiet restart of a managed server fixes that before it is ever shown.
-  if (next.state === 'failed' && !recoveryAttempted) {
+  // A `failed` session usually means the daemon inside Orchard died while the
+  // server stayed up; the Apple session itself is still good. One quiet restart of
+  // a managed server fixes that before it is ever shown. Never while it is still
+  // starting: there is nothing to recover, and a restart would cut across the start.
+  if (next.state === 'failed' && !recoveryAttempted && serverUp && settings.orchardManaged) {
     recoveryAttempted = true;
-    if (settings.orchardManaged && (await managed.isSupported())) {
-      await managed.restart();
-      if (managed.isHealthy) next = await fetchStatus();
-    }
+    await managed.restart();
+    if (managed.isHealthy) next = await fetchStatus();
   }
   const changed = JSON.stringify(next) !== JSON.stringify(status);
   status = next;
