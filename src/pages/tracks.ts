@@ -6,7 +6,7 @@
 // whenever the library changes (a download landing makes a row local), and
 // row statuses whenever a download progresses.
 
-import type { LibraryTrack, Page } from '@evolvedmesh/elbert-plugin-sdk';
+import type { LibraryTrack, Page, TrackItem } from '@evolvedmesh/elbert-plugin-sdk';
 import {
   downloadSongs,
   failedTracks,
@@ -22,13 +22,19 @@ import {
 } from '../downloads';
 import type { Song } from '../orchard/client';
 import { localMatches } from '../playback';
-import { errorText, onClose, songMenu, songRow } from './common';
+import { errorText, onClose, type SongMenuAction, songMenu, songRow } from './common';
 import { songAction } from './songs';
 
-type RowStatus = 'none' | 'working' | 'failed' | 'saved';
+export interface BulkProgress {
+  /** 0 to 1. */
+  progress: number;
+  caption: string;
+  /** Where the saved files are, once the batch is over. */
+  folder: string | null;
+}
 
-function statusOf(p: TrackProgress | undefined): RowStatus {
-  if (!p) return 'none';
+function statusOf(p: TrackProgress | undefined): TrackItem['status'] {
+  if (!p) return undefined;
   if (p.saveError != null || p.phase === 'failed') return 'failed';
   if (p.savedToDisk) return 'saved';
   return 'working';
@@ -45,7 +51,7 @@ export class SongList {
   constructor(private readonly redraw: () => void) {}
 
   /** Keeps rows current while [page] is open. */
-  watch<D extends object, S extends object>(page: Page<D, S>) {
+  watch(page: Page) {
     onClose(
       page,
       onDownloadsChange(() => this.redraw()),
@@ -81,28 +87,25 @@ export class SongList {
     return job ? recordFor(job)?.tracks.get(songId) : undefined;
   }
 
-  rows(opts: { showCover?: boolean; fallbackCover?: string; removable?: boolean } = {}) {
+  /** The rows for a `TrackList`; [onRemove] adds "Remove from playlist" to each menu. */
+  rows(opts: { fallbackCover?: string; onRemove?: (index: number) => unknown } = {}): TrackItem[] {
+    const pick = (index: number, action: SongMenuAction) => (action === 'removeFromPlaylist' ? opts.onRemove?.(index) : this.menu(index, action));
     return this.songs.map((s, i) => {
       const p = this.progressFor(s.id);
       const status = statusOf(p);
       const localId = this.local[i]?.id ?? null;
       const row = songRow(s, {
         localId,
-        status: status === 'none' && localId ? 'saved' : status,
-        showCover: opts.showCover,
-        menu: songMenu(s, localId != null, opts.removable),
+        status,
+        coverUrl: opts.fallbackCover,
+        menu: songMenu(s, { inLibrary: localId != null, removable: !!opts.onRemove, pick }),
       });
-      return {
-        ...row,
-        cover: row.cover ?? opts.fallbackCover,
-        ...(status === 'failed' ? { statusError: p?.saveError ?? p?.error ?? 'Download failed — retry from the ⋯ menu' } : {}),
-        isLocal: localId != null,
-      };
+      return status === 'failed' ? { ...row, statusError: p?.saveError ?? p?.error ?? 'Download failed — retry from the ⋯ menu' } : row;
     });
   }
 
   /** A row's ⋯ pick. A download from a row replaces a local copy ("Download again"). */
-  menu(index: number, action: string) {
+  menu(index: number, action: SongMenuAction) {
     return songAction(this.songs, index, action, {
       local: this.local,
       onDownload: async (song) => {
@@ -126,26 +129,18 @@ export class SongList {
     });
   }
 
-  /** Progress data for a `ProgressLine` under the buttons, or nothing. */
-  bulkData() {
+  /** A Download all's progress for the page to show, or null when there is none. */
+  bulk(): BulkProgress | null {
     const records = this.bulkJobs.map(recordFor).filter((r) => r != null);
-    if (!records.length) return { hasBulk: false, bulkActive: false };
+    if (!records.length) return null;
     const progress = records.reduce((sum, r) => sum + recordProgress(r), 0) / records.length;
     const saved = records.reduce((sum, r) => sum + savedTracks(r), 0);
     const total = records.reduce((sum, r) => sum + r.tracks.size, 0);
     const failed = records.reduce((sum, r) => sum + failedTracks(r), 0);
-    const active = this.bulkActive;
     // A playlist's tracks can land in several album folders: this is one of
     // them, still more use than none once the batch is done.
-    const folder = active ? null : (records.map(savedFolder).find((f) => f != null) ?? null);
-    return {
-      hasBulk: true,
-      bulkActive: active,
-      bulkProgress: progress,
-      bulkCaption: `${saved}/${total} saved${failed > 0 ? ` · ${failed} failed` : ''}`,
-      hasBulkFolder: folder != null,
-      bulkFolder: folder ?? '',
-    };
+    const folder = this.bulkActive ? null : (records.map(savedFolder).find((f) => f != null) ?? null);
+    return { progress, caption: `${saved}/${total} saved${failed > 0 ? ` · ${failed} failed` : ''}`, folder };
   }
 
   /**

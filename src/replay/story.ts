@@ -1,5 +1,5 @@
 // The Wrapped story: a year of Apple Replay told as full-screen slides. This
-// builds the slides' data (pure, tested); `ui/wrapped.rfwtxt` draws them and
+// builds the slides' data (pure, tested); `pages/wrapped.tsx` draws them and
 // Elbert's `StoryPager` animates each one as it comes into view.
 //
 // Every slide carries only what its `kind` needs, never a null, and a slide
@@ -10,16 +10,57 @@ import { type Item, itemSubtitle, type Milestone, type Summary, type SummaryEntr
 import type { AllTime } from './alltime';
 import { formatMinutes, storyTime, type TimeUnit } from './time';
 
-export type SlideKind = 'intro' | 'time' | 'counts' | 'topSong' | 'songs' | 'topArtist' | 'artists' | 'albums' | 'genres' | 'months' | 'milestones' | 'outro';
+/** The colour roles the story is painted in (a subset of Elbert's). */
+export type Role =
+  | 'primary'
+  | 'onPrimary'
+  | 'primaryContainer'
+  | 'onPrimaryContainer'
+  | 'secondary'
+  | 'onSecondary'
+  | 'secondaryContainer'
+  | 'onSecondaryContainer'
+  | 'tertiary'
+  | 'onTertiary'
+  | 'tertiaryContainer'
+  | 'onTertiaryContainer'
+  | 'surface';
 
-export interface Slide {
-  kind: SlideKind;
-  /** Colour roles for the backdrop gradient and the text on it. */
-  bg1: string;
-  bg2: string;
-  fg: string;
-  [field: string]: unknown;
+export interface RankRow {
+  rank: string;
+  index: number;
+  delayMs: number;
+  title: string;
+  subtitle: string;
+  cover: string;
+  caption: string;
 }
+
+/** What each kind of slide carries. */
+export type SlideBody =
+  | { kind: 'intro'; title: string; caption: string; line: string }
+  | { kind: 'time'; value: number; noun: string; line: string }
+  | { kind: 'counts'; tiles: { label: string; value: number }[] }
+  | { kind: 'topSong'; title: string; subtitle: string; cover: string; plays: number; line: string; since: string; hasSince: boolean }
+  | { kind: 'songs' | 'artists'; heading: string; rows: RankRow[] }
+  | { kind: 'albums'; heading: string; rows: RankRow[]; lead: string; leadCover: string }
+  | { kind: 'topArtist'; title: string; cover: string; caption: string; line: string }
+  | { kind: 'genres'; heading: string; lead: string; bars: { name: string; caption: string; value: number }[] }
+  | {
+      kind: 'months';
+      heading: string;
+      lead: string;
+      line: string;
+      bars: { id: string; label: string; tooltip: string; value: number }[];
+      animationKey: string;
+    }
+  | { kind: 'milestones'; heading: string; badges: { art: string; artDark: string; label: string; caption: string }[] }
+  | { kind: 'outro'; title: string; line: string; hasPlaylist: boolean };
+
+export type SlideKind = SlideBody['kind'];
+
+/** A slide and the colour roles of its backdrop gradient and the text on it. */
+export type Slide = SlideBody & { bg1: Role; bg2: Role; fg: Role };
 
 /** What opens when a ranked row is tapped. */
 export interface StoryRef {
@@ -34,7 +75,7 @@ export interface Story {
 }
 
 /** Backdrop and text colour roles per slide. Slides holding charts keep to container tones, so the host's own chart text stays readable. */
-const PALETTES: Record<SlideKind, [string, string, string]> = {
+const PALETTES: Record<SlideKind, [Role, Role, Role]> = {
   intro: ['primary', 'tertiary', 'onPrimary'],
   time: ['tertiary', 'primary', 'onTertiary'],
   counts: ['secondaryContainer', 'surface', 'onSecondaryContainer'],
@@ -169,24 +210,20 @@ interface StoryInput {
 function buildStory(i: StoryInput): Story {
   const slides: Slide[] = [];
   const items: Story['items'] = {};
-  const add = (kind: SlideKind, fields: Record<string, unknown>) => {
-    const [bg1, bg2, fg] = PALETTES[kind];
-    slides.push({ kind, bg1, bg2, fg, ...fields });
+  const add = (body: SlideBody) => {
+    const [bg1, bg2, fg] = PALETTES[body.kind];
+    slides.push({ ...body, bg1, bg2, fg });
   };
 
-  add('intro', {
-    title: i.title,
-    caption: 'YOUR APPLE MUSIC',
-    line: i.inProgress ? 'The year so far, in music.' : 'A year of music, told in numbers.',
-  });
+  add({ kind: 'intro', title: i.title, caption: 'YOUR APPLE MUSIC', line: i.inProgress ? 'The year so far, in music.' : 'A year of music, told in numbers.' });
 
   if (i.minutes > 0) {
     const t = storyTime(i.minutes, i.unit);
-    add('time', { value: t.value, noun: t.noun, line: dayCaption(i.minutes) || 'spent with your music.' });
+    add({ kind: 'time', value: t.value, noun: t.noun, line: dayCaption(i.minutes) || 'spent with your music.' });
   }
 
   const counts = i.counts.filter((c) => c.value > 0);
-  if (counts.length) add('counts', { tiles: counts.map((c) => ({ label: c.label, value: c.value })) });
+  if (counts.length) add({ kind: 'counts', tiles: counts.map((c) => ({ label: c.label, value: c.value })) });
 
   const topSong = i.songs[0];
   if (topSong) {
@@ -198,7 +235,8 @@ function buildStory(i: StoryInput): Story {
       .filter(Boolean)
       .join(' · ');
     items.topSong = [topSong.item];
-    add('topSong', {
+    add({
+      kind: 'topSong',
       title: topSong.name,
       subtitle: topSong.item ? itemSubtitle(topSong.item) : '',
       cover: sizedArtwork(topSong.item?.artwork, COVER_PX) ?? '',
@@ -211,13 +249,14 @@ function buildStory(i: StoryInput): Story {
   if (i.songs.length > 1) {
     const list = i.songs.slice(0, 5);
     items.songs = list.map((e) => e.item);
-    add('songs', { heading: 'Your top songs', rows: rankRows(list, i.unit, true) });
+    add({ kind: 'songs', heading: 'Your top songs', rows: rankRows(list, i.unit, true) });
   }
 
   const topArtist = i.artists[0];
   if (topArtist) {
     items.topArtist = [topArtist.item];
-    add('topArtist', {
+    add({
+      kind: 'topArtist',
       title: topArtist.name,
       cover: sizedArtwork(topArtist.item?.artwork, COVER_PX) ?? '',
       caption: topArtist.listenTimeInMinutes > 0 ? formatMinutes(topArtist.listenTimeInMinutes, i.unit) : `${plural(topArtist.playCount, 'play')}`,
@@ -227,13 +266,14 @@ function buildStory(i: StoryInput): Story {
   if (i.artists.length > 1) {
     const list = i.artists.slice(0, 5);
     items.artists = list.map((e) => e.item);
-    add('artists', { heading: 'Your top artists', rows: rankRows(list, i.unit) });
+    add({ kind: 'artists', heading: 'Your top artists', rows: rankRows(list, i.unit) });
   }
 
   if (i.albums.length) {
     const list = i.albums.slice(0, 5);
     items.albums = list.map((e) => e.item);
-    add('albums', {
+    add({
+      kind: 'albums',
       heading: 'Your top albums',
       rows: rankRows(list, i.unit),
       lead: list[0].name,
@@ -243,7 +283,8 @@ function buildStory(i: StoryInput): Story {
 
   if (i.genres.length) {
     const top = i.genres[0].listenTimeInMinutes || i.genres[0].playCount;
-    add('genres', {
+    add({
+      kind: 'genres',
       heading: 'Your sound',
       lead: i.genres[0].name,
       bars: i.genres.slice(0, 5).map((g) => ({
@@ -256,7 +297,8 @@ function buildStory(i: StoryInput): Story {
 
   const busiest = i.bars.reduce<(typeof i.bars)[number] | undefined>((best, b) => (!best || b.minutes > best.minutes ? b : best), undefined);
   if (i.bars.length > 1 && busiest && busiest.minutes > 0) {
-    add('months', {
+    add({
+      kind: 'months',
       heading: i.barsTitle,
       lead: busiest.full,
       line: `was your busiest — ${formatMinutes(busiest.minutes, i.unit)}.`,
@@ -267,7 +309,8 @@ function buildStory(i: StoryInput): Story {
 
   const marks = i.milestones.filter((m) => m.artworkLight || m.artworkDark).slice(0, 12);
   if (marks.length) {
-    add('milestones', {
+    add({
+      kind: 'milestones',
       heading: 'Milestones',
       badges: marks.map((m) => ({
         art: milestoneArt(m.artworkLight || m.artworkDark),
@@ -279,7 +322,8 @@ function buildStory(i: StoryInput): Story {
   }
 
   const t = storyTime(i.minutes, i.unit);
-  add('outro', {
+  add({
+    kind: 'outro',
     title: i.label,
     line: i.minutes > 0 ? `${groupDigits(t.value)} ${t.noun} of music${i.songs[0] ? `, led by ${i.songs[0].name}` : ''}.` : 'Thanks for listening.',
     hasPlaylist: !!i.playlistId,

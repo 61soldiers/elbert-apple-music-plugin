@@ -385,7 +385,7 @@ class NativeBackend implements Backend {
     await elbert.fs.mkdir(dest);
     await elbert.fs.extract(archive, dest);
     if (downloaded) await elbert.fs.remove(archive).catch(() => false);
-    // The archive reader doesn't carry file modes across.
+    // Elbert keeps a tar entry's mode; this covers a pack that was packed without one.
     await this.makeExecutable(elbert.fs.join(dest, exeName));
     await elbert.fs.writeText(marker, entry.sha256);
   }
@@ -466,7 +466,6 @@ class NativeBackend implements Backend {
     await this.ensurePack(`vm-${this.goos}-${await this.arch()}`, this.vmDir, this.windows ? 'qemu-system-x86_64.exe' : 'qemu-system-x86_64');
   }
 
-  /** The archive reader doesn't carry file modes across. */
   private async makeExecutable(file: string) {
     if (this.windows) return;
     const chmod = await elbert.process.run('chmod', ['755', file], { timeoutMs: 10_000 });

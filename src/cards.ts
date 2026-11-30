@@ -10,7 +10,7 @@ export interface Card {
   id: string;
   title: string;
   subtitle: string;
-  cover?: string;
+  coverUrl?: string;
   placeholderIcon?: string;
 }
 
@@ -18,6 +18,6 @@ export const itemCard = (i: Item, px = RAIL_PX): Card => ({
   id: i.id,
   title: i.name,
   subtitle: i.type === 'stations' ? itemSubtitle(i) || 'Station' : itemSubtitle(i),
-  cover: sizedArtwork(i.artwork, px),
+  coverUrl: sizedArtwork(i.artwork, px),
   placeholderIcon: i.type === 'stations' ? 'radio' : 'music',
 });

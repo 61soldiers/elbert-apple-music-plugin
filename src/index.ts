@@ -6,9 +6,9 @@
 import { startActivity } from './activity';
 import { startConnection } from './connection';
 import { redownload } from './downloads';
+import { errorText } from './errors';
 import { DOWNLOADED_PREFIX, streamedCatalogIdOf } from './ids';
 import { orchard } from './orchard/client';
-import { errorText } from './pages/common';
 import { SECTION } from './playback';
 import { resync } from './playlists';
 import { initTimeUnit } from './replay/unit';
@@ -51,20 +51,20 @@ elbert.onActivate(async () => {
   });
 
   await elbert.ui.setRoutes([
-    { path: SECTION, page: 'home', widget: 'home:HomePage' },
-    { path: `${SECTION}/search`, page: 'search', widget: 'search:SearchPage' },
-    { path: `${SECTION}/library`, page: 'library', widget: 'library:LibraryPage' },
-    { path: `${SECTION}/library/playlists/:id`, page: 'libraryPlaylist', widget: 'library_playlist:LibraryPlaylistPage', transition: 'slide' },
-    { path: `${SECTION}/library/:list`, page: 'libraryList', widget: 'library:LibraryListPage', transition: 'slide' },
-    { path: `${SECTION}/playlists`, page: 'playlists', widget: 'playlists:PlaylistsPage', transition: 'slide' },
-    { path: `${SECTION}/playlists/:id`, page: 'playlistDetail', widget: 'detail:DetailPage', transition: 'slide' },
-    { path: `${SECTION}/albums/:id`, page: 'albumDetail', widget: 'detail:DetailPage', transition: 'slide' },
-    { path: `${SECTION}/songs/:id`, page: 'songDetail', widget: 'detail:DetailPage', transition: 'slide' },
-    { path: `${SECTION}/artists/:id`, page: 'artist', widget: 'artist:ArtistPage', transition: 'slide' },
-    { path: `${SECTION}/replay`, page: 'replay', widget: 'replay:ReplayPage' },
-    { path: `${SECTION}/replay/:id`, page: 'replay', widget: 'replay:ReplayPage' },
-    { path: `${SECTION}/replay/wrapped/:year`, page: 'wrapped', widget: 'wrapped:WrappedPage', transition: 'slide' },
-    { path: `${SECTION}/downloads`, page: 'downloads', widget: 'downloads:DownloadsPage' },
+    { path: SECTION, page: 'home' },
+    { path: `${SECTION}/search`, page: 'search' },
+    { path: `${SECTION}/library`, page: 'library' },
+    { path: `${SECTION}/library/playlists/:id`, page: 'libraryPlaylist', transition: 'slide' },
+    { path: `${SECTION}/library/:list`, page: 'libraryList', transition: 'slide' },
+    { path: `${SECTION}/playlists`, page: 'playlists', transition: 'slide' },
+    { path: `${SECTION}/playlists/:id`, page: 'playlistDetail', transition: 'slide' },
+    { path: `${SECTION}/albums/:id`, page: 'albumDetail', transition: 'slide' },
+    { path: `${SECTION}/songs/:id`, page: 'songDetail', transition: 'slide' },
+    { path: `${SECTION}/artists/:id`, page: 'artist', transition: 'slide' },
+    { path: `${SECTION}/replay`, page: 'replay' },
+    { path: `${SECTION}/replay/:id`, page: 'replay' },
+    { path: `${SECTION}/replay/wrapped/:year`, page: 'wrapped', transition: 'slide' },
+    { path: `${SECTION}/downloads`, page: 'downloads' },
     { path: `${SECTION}/settings`, host: 'settings' },
     { path: `${SECTION}/settings/:section`, host: 'settingsSection', transition: 'slide' },
   ]);
@@ -74,7 +74,6 @@ elbert.onActivate(async () => {
     subtitle: 'Orchard server, sign-in and listening history',
     icon: 'music-4',
     page: 'settings',
-    widget: 'settings:SettingsPage',
   });
 
   await elbert.ui.setTrackActions([
@@ -108,12 +107,8 @@ elbert.onActivate(async () => {
   ]);
 
   // The last song, after a restart: a stream's URL carries the API key, so
-  // Elbert doesn't keep it and asks for a fresh one. An older Elbert has no
-  // such call.
-  const player = elbert.player as typeof elbert.player & {
-    resumeStream?: (fn: (track: { id: string }) => string | null) => Promise<void>;
-  };
-  await player.resumeStream?.((track) => {
+  // Elbert doesn't keep it and asks for a fresh one.
+  await elbert.player.resumeStream((track) => {
     const id = streamedCatalogIdOf(track.id);
     return id && orchard.isConfigured ? orchard.streamUrl(id) : null;
   });
