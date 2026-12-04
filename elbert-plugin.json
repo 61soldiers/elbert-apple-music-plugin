@@ -1,7 +1,7 @@
 {
   "id": "io.github.61soldiers.elbert.apple-music",
   "name": "Apple Music",
-  "version": "2.6.0",
+  "version": "3.0.0",
   "apiVersion": 2,
   "description": "Stream, download and browse your Apple Music subscription through Orchard, a self-hosted server that signs in as you.",
   "author": "61soldiers",
@@ -30,9 +30,9 @@
     "runtimePacks": [
       {
         "package": "io.github.soldiers61.elbert.applemusic.runtime",
-        "url": "https://github.com/61soldiers/elbert-apple-music-plugin/releases/download/v2.6.0/apple-music-runtime-2.6.0.apk",
-        "sha256": "71376f1bcafe2c9aa21f880987167b3f039f2cf03ab6b930b12652c62fc1b39a",
-        "versionCode": 29900180
+        "url": "https://github.com/61soldiers/elbert-apple-music-plugin/releases/download/v3.0.0/apple-music-runtime-3.0.0.apk",
+        "sha256": "2b933be3aea26a9b3eec383bdea7cbbb7d38e2dd1064ecb8ae511d5b02d9074d",
+        "versionCode": 29939270
       }
     ]
   },
