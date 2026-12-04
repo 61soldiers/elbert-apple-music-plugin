@@ -36,7 +36,7 @@ bun run pack             # release/<id>-<version>.elbx
 ```
 
 Everything runs on [Bun](https://bun.sh): package manager, runtime, bundler and test runner. The
-SDK is installed from `../elbert-plugin-sdk` (check out its `rewrite/gpui` branch). Orchard is built from a checkout into runtime packs (needs Go):
+SDK is installed from `../elbert-plugin-sdk` (its `main`, 2.0.0 or later: plugin API 2). Orchard is built from a checkout into runtime packs (needs Go):
 `ORCHARD_SRC_DIR=../orchard bash tool/build_runtime.sh`. Load `dist/` in Elbert with
 **Settings → Plugins → Developer → Load development folder**. See [CLAUDE.md](CLAUDE.md) for how the plugin is
 put together.

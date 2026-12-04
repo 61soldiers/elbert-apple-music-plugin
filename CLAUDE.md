@@ -10,11 +10,11 @@ did then, and existing users' setups must carry on untouched.
 - **Desktop and Android** (manifest `platforms`: linux, windows, macos, android). iOS is out of scope;
   Elbert refuses to install the plugin there. Android runs Orchard from a companion APK (see
   "Orchard on Android" below).
-- **Plugin API 2**, for Elbert's Rust + GPUI rewrite (`../elbert`, branch `rewrite/gpui`). The
+- **Plugin API 2**, for Elbert's Rust + GPUI rewrite (`../elbert`, its `dev` branch until it reaches `main`). The
   Flutter Elbert (API 1, `.rfwtxt` templates) is served by this plugin's 2.x releases and cannot run
   this code; nothing here keeps an API 1 path.
 - TypeScript and TSX, bundled by `@evolvedmesh/elbert-plugin-sdk` (`../elbert-plugin-sdk`, its
-  `rewrite/gpui` branch, installed via `file:`) into one `plugin.js` that runs in QuickJS. There are
+  `main` from 2.0.0, installed via `file:`) into one `plugin.js` that runs in QuickJS. There are
   **no** Node, browser or `URL` globals; everything outside the sandbox goes through the global
   `elbert`.
 - A page's `render` returns Elbert's own components, imported from the SDK. `src/components.ts` there
@@ -73,7 +73,7 @@ history if needed (`lib/apple_music/`, `lib/pages/apple_music/`, `lib/providers/
 
 **Releases.** semantic-release on `main`/`dev`/`mvp` bumps the manifest, fetches the Orchard source,
 packs the `.elbx` and attaches it. The
-workflow checks out `@evolvedmesh/elbert-plugin-sdk` beside this repo (`rewrite/gpui` unless the
+workflow checks out `@evolvedmesh/elbert-plugin-sdk` beside this repo (its `main` unless the
 `SDK_REF` repository variable says otherwise), because `package.json` depends on
 `file:../elbert-plugin-sdk`. **A release made from this code is unusable on the Flutter Elbert**, so
 don't release it as the latest release of a channel those users install from.
