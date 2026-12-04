@@ -10,12 +10,16 @@ did then, and existing users' setups must carry on untouched.
 - **Desktop and Android** (manifest `platforms`: linux, windows, macos, android). iOS is out of scope;
   Elbert refuses to install the plugin there. Android runs Orchard from a companion APK (see
   "Orchard on Android" below).
-- TypeScript, bundled by `@evolvedmesh/elbert-plugin-sdk` (`../elbert-plugin-sdk`, installed via
-  `file:`) into one `plugin.js` that runs in QuickJS. There are **no** Node, browser or `URL`
-  globals; everything outside the sandbox goes through the global `elbert`.
-- UI is RFW templates in `ui/*.rfwtxt` rendering Elbert's own widgets (`import elbert;`). The
-  widget arguments are defined in `../elbert/lib/plugins/ui/widgets/lib_*.dart` and documented in
-  the SDK's `docs/`.
+- **Plugin API 2**, for Elbert's Rust + GPUI rewrite (`../elbert`, its `dev` branch until it reaches `main`). The
+  Flutter Elbert (API 1, `.rfwtxt` templates) is served by this plugin's 2.x releases and cannot run
+  this code; nothing here keeps an API 1 path.
+- TypeScript and TSX, bundled by `@evolvedmesh/elbert-plugin-sdk` (`../elbert-plugin-sdk`, its
+  `main` from 2.0.0, installed via `file:`) into one `plugin.js` that runs in QuickJS. There are
+  **no** Node, browser or `URL` globals; everything outside the sandbox goes through the global
+  `elbert`.
+- A page's `render` returns Elbert's own components, imported from the SDK. `src/components.ts` there
+  has their props, `docs/components.md` and `docs/api.md` explain them, and what they actually do is in
+  Elbert's `crates/elbert-app/src/plugins/render/`.
 - **Bun is the whole toolchain** (package manager, the SDK CLI's runtime and bundler, test runner);
   don't add npm/pnpm/Node tooling or esbuild. Biome lints and formats (`biome.json`); keep it clean,
   and give any `biome-ignore` a reason. `src/` must not see Bun types — it runs in QuickJS.
@@ -24,15 +28,16 @@ did then, and existing users' setups must carry on untouched.
 ```shell
 bun install
 bun run typecheck         # tsc over src/ (sandbox types only) and test/ (Bun types)
-bun test                  # the privacy-export parser and Home's shelves
+bun test                  # the privacy-export parser, Home's shelves, Replay's arithmetic
 bun run lint              # biome check; `bun run fix` applies fixes and formatting
-bun run check             # all of the above + manifest/template lint — what CI runs
+bun run check             # all of the above + `elbert-plugin check` (manifest, permissions, icons) — what CI runs
 bun run build             # dist/plugin.js
 bun run pack              # release/<id>-<version>.elbx
 ```
 
-To try it, use Elbert → Settings → Plugins → "Load development folder" on this repo. Elbert
-watches the folder and restarts the plugin on rebuild. Use `bun run dev` for watch mode.
+To try it, run `bun run dev` (watch mode) and use Elbert → Settings → Plugins → Developer → "Load
+development folder" on `dist/`. Elbert watches it, restarts the plugin on rebuild and prints its log
+and errors in the `dev` terminal.
 
 ## Layout
 
@@ -52,26 +57,26 @@ src/
   ids.ts link.ts html.ts format.ts
   cards.ts shelves.ts  card shape + Home's shelf order/Replay card (pure; tested in test/)
   replay/              Replay's pure parts: time.ts (hours/minutes), alltime.ts, story.ts (Wrapped slides), detail.ts ("In Elbert"), load.ts, unit.ts
-  pages/               one module per page (common.ts, songs.ts, setup.ts, home.ts, replay.ts, wrapped.ts, …)
+  pages/               one module per page (common.tsx, songs.tsx, setup.tsx, home.tsx, replay.tsx, wrapped.tsx, …)
   index.ts             onActivate wiring: nav, routes, settings, actions, lyrics
-ui/                    common.rfwtxt (setup flow, sign-in, picker) + one file per page
 assets/runtime.json    pins the runtime packs by sha256 (generated, gitignored); assets/runtime/ holds them in dev builds
 tool/                  build_runtime.sh (packs + manifest), qemu/build.sh (QEMU from source, per OS)
 test/                  bun test suites (pure modules only; own tsconfig with Bun types)
 ```
 
-**Status:** every page, `index.ts`, the manifest, the tools, the release workflow and
-semantic-release config are written; `bun run check` (tsc, tests, Biome, manifest) and `bun run build` are
-clean and every template parses under Elbert's RFW runtime. The original Dart code was the
-reference; recover it from Elbert's git history if needed (`lib/apple_music/`,
-`lib/pages/apple_music/`, `lib/providers/apple_music_*`, `lib/services/{orchard_*,
-managed_orchard_service,apple_music_*}`, `lib/widgets/settings/apple_music_settings_section.dart`,
-and the privacy import's `lib/utils/apple_privacy_import.dart`).
+**Status:** migrated to API 2 from the 2.x template version, which in turn
+replaced the Dart code built into Elbert. `bun run check` and `bun run build` are clean, and every page
+has been driven under Elbert's JS prelude against a mock Orchard. The Dart original is in Elbert's git
+history if needed (`lib/apple_music/`, `lib/pages/apple_music/`, `lib/providers/apple_music_*`,
+`lib/services/{orchard_*,managed_orchard_service,apple_music_*}`,
+`lib/widgets/settings/apple_music_settings_section.dart`, `lib/utils/apple_privacy_import.dart`).
 
 **Releases.** semantic-release on `main`/`dev`/`mvp` bumps the manifest, fetches the Orchard source,
 packs the `.elbx` and attaches it. The
-workflow checks out `@evolvedmesh/elbert-plugin-sdk` beside this repo, because `package.json` depends on
-`file:../elbert-plugin-sdk`.
+workflow checks out `@evolvedmesh/elbert-plugin-sdk` beside this repo (its `main` unless the
+`SDK_REF` repository variable says otherwise), because `package.json` depends on
+`file:../elbert-plugin-sdk`. **A release made from this code is unusable on the Flutter Elbert**, so
+don't release it as the latest release of a channel those users install from.
 
 ## Compatibility with the built-in version (do not break)
 
@@ -152,7 +157,8 @@ to install.
 - **Android:** see "Orchard on Android" below.
 - Writes the `.env` key, runs `__check-sandbox`, starts Orchard with `ORCHARD_DATA_DIR`,
   `ORCHARD_ADDR=127.0.0.1:8080` and `ORCHARD_EXIT_WITH_PARENT=1` (so a crashed Elbert can't leave a signed-in
-  daemon behind), and polls `/healthz`. `fs.extract` drops file modes, so executables are `chmod`ed.
+  daemon behind), and polls `/healthz`. `fs.extract` keeps a tar entry's mode; executables are still
+  `chmod`ed in case a pack was made without one.
 - The first start also downloads the Apple daemon (~50 MB) before Orchard listens: the health wait is
   5 minutes.
 - If Orchard dies on its own it is restarted, at most 3 times in 5 minutes, then the error shows.
@@ -162,7 +168,10 @@ to install.
 **Session status** (`unconfigured | starting | awaiting_2fa | ready | failed`) belongs to Orchard.
 - `connection.watchStatus()` polls every 4 s while a page holds it.
 - The first `failed` triggers **one silent managed restart** before being shown. It usually means
-  the daemon died inside a live container, and the Apple session itself is still fine.
+  the daemon died inside a live server, and the Apple session itself is still fine. Only while the
+  managed server is **healthy**: during a start nothing answers, and restarting then raced the
+  start (two servers, "Orchard keeps stopping" with a stray one holding the port).
+- Starts are **serialized** (`ensureRunning`): a forced one runs after the one in flight.
 
 ## Behaviour that is load-bearing
 
@@ -238,8 +247,8 @@ with its parts (no greeting: that is Elbert's Home's alone).
   spotlight is the first "Made for You" mix, then the last play (`pickSpotlight`, tested).
 - Every tile has Elbert's hover Play (`CardRail onPlay` → `playItem`), which fetches the tracks
   only when pressed. "Made for You" and Top Picks are big tiles; shelf titles are `SectionHeading`
-  with Apple's reason as the caption. Replay is a banner at the end.
-- An Elbert without these parts (`modern` false) gets `ClassicHome`, the previous layout.
+  with Apple's reason as the caption. Replay is a banner at the end (a plain card: the host paints
+  gradients square, so they can't fill a rounded one).
 - Below it is a feed of **shelves** (`src/shelves.ts`, pure and tested): one per group of
   `/v1/me/recommendations` (MusicKit's Get Recommendations: the whole feed in one answer), plus
   Recently Played (its own, fresher call; Apple's own group of that name is dropped unless that
@@ -252,10 +261,9 @@ with its parts (no greeting: that is Elbert's Home's alone).
   cached 15 min (`TTL.home`). Shelves are revealed 4, then 3 at a time, which saves widgets and
   cover downloads, not requests. A pull-to-refresh within 20 s of the last one is served from
   cache.
-- **The page is a `ScrollList`, on purpose.** The end marker is a `CompactTrackList(items: [],
-  hasMore, onLoadMore)` (just Elbert's load-more spinner), and only a ListView mounts children near
-  the viewport. In a `ScrollPage` sliver (`CardGrid`, `TrackList`) the marker fires on open, because
-  a sliver always builds its first cell, and the whole feed loads at once (seen).
+- **Shelves are revealed by an end marker** (`LoadMore` in `common.tsx`: an empty `CompactTrackList`
+  with `hasMore`, which is Elbert's load-more spinner and asks only when it is near the viewport).
+  The `lazyRoom()` under the top row keeps only the nearby shelves built (see "Covers" below).
 - Charts and editorial Browse rows were removed on purpose (hundreds of extra covers, 429s). Don't
   reinstate them without a plan for the request volume.
 
@@ -265,7 +273,7 @@ with its parts (no greeting: that is Elbert's Home's alone).
   Apple refreshes on its own schedule (measured: `lastPlayed` of the top songs was 8 days behind, months
   stop at the last finished one), so they lag the hours; the page says that, with the snapshot's date.
 - Genres have no catalog page and are not tappable.
-- **The Replay tab** (`pages/replay.ts`, `ui/replay.rfwtxt`) has three modes: Year, **Month** (any month of any
+- **The Replay tab** (`pages/replay.tsx`) has three modes: Year, **Month** (any month of any
   year) and **All time**, plus an Auto/Hours/Minutes switch. `/replay/:id` opens a year or month directly.
 - **Apple only ranks by year**: a month's summary has listen time, unique counts and milestones, never rankings
   (Orchard drops the year's rows Apple repeats there). So a month's top artists/albums/songs *with minutes*,
@@ -276,15 +284,14 @@ with its parts (no greeting: that is Elbert's Home's alone).
   merged (`mergeTracks`).
 - **All time** (`replay/alltime.ts`) folds every year: totals add exactly; rankings add each year's top 100,
   so a song that never made a year's list isn't counted (the page says so). No unique counts: they don't add.
-- **Hours/minutes** (`replay/time.ts`, pure and tested; `replay/unit.ts`) is `elbert.stats.timeUnit` where
-  Elbert has it, shared with Elbert's own `/stats` and Settings; on an older Elbert it falls back to plugin
-  storage. `elbert.stats` existing is also how the plugin knows `StoryPager`/`CountUp` exist, so **Wrapped**
-  is hidden without it.
-- **Wrapped** (`pages/wrapped.ts`, `ui/wrapped.rfwtxt`, `replay/story.ts` pure and tested) is the animated
+- **Hours/minutes** (`replay/time.ts`, pure and tested; `replay/unit.ts`) is `elbert.stats.timeUnit`,
+  shared with Elbert's own `/stats` and Settings.
+- **Wrapped** (`pages/wrapped.tsx`, `replay/story.ts` pure and tested) is the animated
   scroll-through: one `StoryPager` page per slide, each slide built only on arrival so its `Reveal`s and
-  `CountUp`s play then. Slides with nothing to say are left out. Never put a null in slide data.
-  Slides holding host charts (`BarChart`, `ShareBars`, `BadgeRail`) keep to container colour roles, since
-  the host draws their text in `onSurface`.
+  `CountUp`s play then. Slides with nothing to say are left out. Slides holding host charts (`BarChart`,
+  `ShareBars`, `BadgeRail`) or ranked rows keep to container colour roles, since the host draws their text
+  in `onSurface`. `FitText` and `CountUp` fit the width they are given, so slide columns stretch, and
+  numbers side by side sit in equal `flex` columns, never a wrapping row.
 
 **Phone dock.** Inside `/apple-music` the dock is Home · Search · Library · Replay · Settings
 (`setNavigation` compact). Settings is `/apple-music/settings`, Elbert's own Settings mounted under
@@ -295,47 +302,53 @@ for the largest). Use `bestArtwork` only for art shown large.
 
 ## Writing pages
 
-- Pages are `definePage(name, {open, events, close})` (`pages/common.ts`). `open` returns initial
-  data fast and loads the rest async with `update(page, …)`, which is a no-op once the page closed.
+- Pages are `definePage<Model>(name, {open, render})` (`pages/common.tsx`). `open` returns the page's
+  model at once and loads the rest async; `render` draws it; anything that changes the model calls
+  `page.refresh()` (a no-op once the page closed). The model lives outside `page.state`, which must be
+  JSON (it holds timers, `Paged` lists and the sign-in form, password included).
 - Register cleanups with `onClose` (status watchers, download listeners, timers).
-- Section pages put `sectionChrome(page, route)` in their data; that keeps the Downloads badge on
-  the tabs live.
-- Song rows use `songRow()`/`songMenu()`, and menu picks go to `songAction()` (`pages/songs.ts`).
-- RFW template rules, all of which fail at runtime rather than at build:
-  - Only `...for` can be spread. Use a `switch` element with a `default: SizedBox()` instead of
-    `...switch`.
-  - `null` is not a switch key, so send booleans (`hasX`).
-  - Doubles are written `14.0`.
-  - Never send null values.
-- Parse-check templates after editing them.
+- Section pages call `watchDownloads(page)` and draw `tabs()`; that keeps the Downloads badge live.
+- Song rows use `songRow()`/`songMenu()` (`SongList.rows()`), and menu picks go to `songAction()`
+  (`pages/songs.tsx`).
+- Pad a `Column` with `gutter(page)` for content in a `ScrollPage` (Elbert insets a phone's itself,
+  wider pages need their own) and `edge(page)` for content held still above one. **Never give a
+  `ScrollPage` a `padding`**: it replaces the phone's side inset and the room under the dock and player.
+- Things the types don't tell you (all seen in the host's renderer):
+  - **Inputs are controlled and identified by their place in the tree.** Pass `value`, update it in
+    `onChange`, and give each field (and anything that can appear above it) a `key`.
+  - `key` only works on SDK components: on a function component of your own it is dropped (and is a
+    type error). Put it on the element inside.
+  - **`ScrollPage onEndReached` fires once** for as long as the page's handlers keep their order, so
+    use `LoadMore` (a new key per list length).
+  - **Not a list's own `hasMore` either** (`TrackList`, `MediaRowList`) on a page: that spinner is
+    always built, and an off-screen spinner redraws every frame (a fifth of a core, measured). Put
+    `LoadMore` under the list. The playlist picker sheet is short and keeps its list's own.
+  - **Covers: Elbert keeps about 120 decoded** (32 MB). Mount more and it evicts and reloads them
+    without end: blank tiles, several busy cores (seen on Home with every shelf built, ~200 covers).
+    A `Column` or `ScrollPage` builds only the children near the viewport once it has **more than 40**
+    (`lazyRoom()` gets it there), but a rail builds every tile, so cap long ones (Library's playlists
+    rail shows 20). A mock server with a handful of pictures will not show this.
+  - In the **table** view the host draws no download status, "saved" icon or quality badge on a
+    plugin's rows; the cards view does.
+  - A `ScrollPage` or `Stagger` under fixed controls must be a direct child of the `SectionScaffold`;
+    wrapped in a `Column` it grows to its content and stops scrolling.
+  - A menu entry can't be disabled, and `StickyHeader`'s scrolls with the page (it doesn't pin yet).
+  - Long lists virtualise only inside a `ScrollPage`.
 - **Detail pages (album/playlist/song, artist, your own playlist) are built from Elbert's own detail-page
   parts**, so they look like Elbert's and change when Elbert's do: `StickyHeader` with a `summary` line
   (Elbert's wording: `2021 · 12 tracks · 48 min`, `30 songs · 1 hr 52 min`, via `formatCount` /
   `formatReadableDuration`, which match Elbert's) and Download *in the header*; albums, songs and
-  artists send a `hero` (their artwork at 1600 px; an artist's with `heroPhoto`), drawn across the
-  whole header as Elbert's own album and artist pages do (playlists have none, as in Elbert); About in the ⋯ menu and
-  on the summary opens Elbert's About sheet (`elbert.ui.details`, via `showAbout`) with the facts, notes
-  and credit; a `TracksHeading` (Elbert's title + cards/table switch); `TrackList` rows that follow the
-  user's track table (`songRow` sends `album`, `durationMs`, `year`, `genre`, `trackNumber`, …; lists pass
-  `provider: "Apple Music"`); `ScrollPage(bottomInset: "header")`. Album rows gap 8, playlist rows don't,
-  as in Elbert. A Download all's progress line sits under the header.
-  - **Older Elbert:** these arrived together, after SDK 1.5; `hasDetailPages()` (`elbert.ui.details`
-    exists) sends `modern`, and each template switches on it to keep the previous layout (info chips at
-    `expanded: 450.0`, the Download row, notes/bio/description under the header). Keep both paths working
-    until the plugin can require that Elbert.
-- Elbert's header redesign (SDK 1.3), which the pages follow:
-  - **Collection actions go in the header's ⋯ menu** (`StickyHeader` `menu`/`onMenu`), never a row of
-    buttons under it: a playlist's Reorder or remove songs / Rename / Sync to library / Delete playlist
-    (`playlist_actions.ts`, worded as Elbert's playlist page) are that menu on both playlist pages. The
-    catalog page's menu also carries About, Go to artist and Downloads. The menu can't grey an item out, so
-    the event handler ignores a pick while busy. Playing and Download (it has a busy state) stay buttons.
-  - `PageHeader` takes a `caption` (the Playlists count) and draws `actions` as labelled buttons; mark the
-    one main action `primary`.
-  - Tiles and rails gap at 4 (each tile pads its own 8), so don't pass `spacing` to `CardRail`.
-  - `StickyHeader` has a fixed height (Elbert's 380 with a summary; `expanded: 450.0` on the older
-    layout, as chips wrap the ⋯ onto its own row there): keep `info` chips to three, or Play/Shuffle/⋯ clip.
-  - `Segmented` is a pill switcher.
-- Templates may `import common;` because every `ui` manifest key is a library name.
+  artists send a `heroUrl` (their artwork at 1600 px; an artist's with `heroPhoto`) — playlists have
+  none, as in Elbert; About in the ⋯ menu and on the summary opens Elbert's About sheet
+  (`elbert.ui.details`, via `showAbout`) with the facts, notes and credit; a `TracksHeading` (Elbert's
+  title + cards/table switch); `TrackList` rows that follow the user's track table (`songRow` sends
+  `album`, `durationMs`, `year`, `genre`, `trackNumber`, …).
+- **Collection actions go in the header's ⋯ menu** (`StickyHeader menu`), never a row of buttons under
+  it: a playlist's Reorder or remove songs / Rename / Sync to library / Delete playlist
+  (`playlist_actions.ts`, worded as Elbert's playlist page) are that menu on both playlist pages. The
+  catalog page's menu also carries About, Go to artist and Downloads. A pick is ignored while busy.
+- `PageHeader` takes a `subtitle` (the Playlists count) and draws `actions` as labelled buttons; mark
+  the one main action `primary`.
 
 ## Importing Apple's own history (privacy export)
 
@@ -356,8 +369,7 @@ tested directly (`test/privacy.test.ts`). The CSV grammar itself is Elbert's (`f
 spelling changes, and refuses to guess: a file missing the song-name/timestamp columns comes back
 with an error naming what it did find rather than misreading arbitrary columns as the wrong
 fields. Needs **no Orchard**: it is a file the user already has, so the settings row shows whether
-or not a server is set up. The UI is the `privacyImport` sheet (`src/pages/privacy.ts`,
-`ui/privacy.rfwtxt`).
+or not a server is set up. The UI is the `privacyImport` sheet (`src/pages/privacy.tsx`).
 
 Measured on a real 2022–2026 export (145 MB, 111k rows, ~145 columns), and none of it safe to
 "fix":

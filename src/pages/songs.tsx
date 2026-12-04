@@ -1,7 +1,7 @@
 // What a song row's ⋯ menu does, shared by every page that lists songs —
 // and the "Add to Apple Music playlist" picker it opens.
 
-import type { LibraryTrack } from '@evolvedmesh/elbert-plugin-sdk';
+import { ChoiceCard, Column, type LibraryTrack, Loader, MediaRowList, type Page, ScrollPage, Text } from '@evolvedmesh/elbert-plugin-sdk';
 import type { Paged } from '../cache';
 import { libraryPlaylists } from '../data';
 import { songJob, startDownload } from '../downloads';
@@ -9,7 +9,7 @@ import { formatDuration } from '../format';
 import { type LibraryPlaylist, type Song, sizedArtwork } from '../orchard/client';
 import { localMatches, playableQueue, playSongs, streamTrack } from '../playback';
 import { addTracks, createPlaylist } from '../playlists';
-import { definePage, errorText, onClose, type PageData, routes, update } from './common';
+import { definePage, errorText, isCompact, routes, type SongMenuAction } from './common';
 
 /**
  * Runs menu [action] on `songs[index]`. [onDownload] replaces the default
@@ -18,7 +18,7 @@ import { definePage, errorText, onClose, type PageData, routes, update } from '.
 export async function songAction(
   songs: Song[],
   index: number,
-  action: string,
+  action: SongMenuAction,
   opts: { local?: (LibraryTrack | null)[]; onDownload?: (song: Song) => Promise<void> } = {},
 ) {
   const song = songs[index];
@@ -47,7 +47,6 @@ export async function songAction(
       return elbert.ui.showTrackInfo({ icon: 'music-4', rows: trackInfoRows(song, isLocal) });
     }
     case 'download':
-    case 'redownload':
       if (opts.onDownload) return opts.onDownload(song);
       try {
         await startDownload(songJob(song, { replaceLocalMatch: true }));
@@ -100,7 +99,7 @@ export async function createPlaylistWithPrompt(trackIds: string[] = []) {
 }
 
 async function addToPlaylist(song: Song) {
-  const picked = await elbert.ui.sheet<{ createNew?: boolean; id?: string; name?: string }>({ page: 'playlistPicker', widget: 'common:PlaylistPicker' });
+  const picked = await elbert.ui.sheet<{ createNew?: boolean; id?: string; name?: string }>({ page: 'playlistPicker' });
   if (!picked) return;
   if (picked.createNew) {
     const created = await createPlaylistWithPrompt([song.id]);
@@ -112,52 +111,72 @@ async function addToPlaylist(song: Song) {
   await elbert.ui.toast(error ?? `Added "${song.name}" to ${picked.name}.`);
 }
 
+interface Picker {
+  list: Paged<LibraryPlaylist>;
+  error: string | null;
+}
+
+function pickerBody({ list, error }: Picker, page: Page) {
+  if (error) {
+    return (
+      <Text color="error" align="center">
+        {error}
+      </Text>
+    );
+  }
+  const editable = list.items.filter((p) => p.canEdit);
+  if (!editable.length) {
+    return list.isLoaded ? <Text align="center">You have no playlists you can add to yet.</Text> : <Loader />;
+  }
+  return (
+    <MediaRowList
+      items={editable.map((p) => ({
+        id: p.id,
+        title: p.name,
+        subtitle: p.trackCount ? `${p.trackCount}${p.tracksNextCursor ? '+' : ''} songs` : 'Playlist',
+        coverUrl: sizedArtwork(p.artwork, 120),
+      }))}
+      hasMore={list.hasMore}
+      onLoadMore={async () => {
+        // The list asks again only once it has grown, so skip pages with nothing to add to.
+        const before = editable.length;
+        while (await list.loadMore()) {
+          if (list.items.filter((p) => p.canEdit).length > before) break;
+        }
+        page.refresh();
+      }}
+      onOpen={(index) => {
+        const p = editable[index];
+        if (p) return page.dismiss({ id: p.id, name: p.name });
+      }}
+    />
+  );
+}
+
 /** The picker: your editable playlists (Apple refuses writes to the rest). */
-definePage<PageData, { list: Paged<LibraryPlaylist> }>('playlistPicker', {
+definePage<Picker>('playlistPicker', {
   open(page) {
-    const list = libraryPlaylists();
-    const show = () => {
-      const editable = list.items.filter((p) => p.canEdit);
-      update(page, {
-        status: editable.length ? 'ready' : list.isLoaded ? 'empty' : 'loading',
-        hasMore: list.hasMore,
-        items: editable.map((p) => ({
-          id: p.id,
-          title: p.name,
-          subtitle: p.trackCount ? `${p.trackCount}${p.tracksNextCursor ? '+' : ''} songs` : 'Playlist',
-          cover: sizedArtwork(p.artwork, 120),
-        })),
-      });
-    };
-    page.state.list = list;
-    let alive = true;
-    onClose(page, () => (alive = false));
-    if (!list.isLoaded) {
-      list
+    const model: Picker = { list: libraryPlaylists(), error: null };
+    if (!model.list.isLoaded) {
+      model.list
         .load()
-        .then(() => alive && show())
-        .catch((e) => alive && update(page, { status: 'error', error: errorText(e) }));
-    } else {
-      setTimeout(show, 0);
+        .then(() => page.refresh())
+        .catch((e) => {
+          model.error = errorText(e);
+          page.refresh();
+        });
     }
-    return { status: 'loading', items: [], hasMore: false };
+    return model;
   },
-  events: {
-    pick(page, { index }) {
-      const editable = page.state.list.items.filter((p) => p.canEdit);
-      const p = editable[index];
-      if (p) return page.dismiss({ id: p.id, name: p.name });
-    },
-    create(page) {
-      return page.dismiss({ createNew: true });
-    },
-    async more(page) {
-      await page.state.list.loadMore();
-      const editable = page.state.list.items.filter((p) => p.canEdit);
-      update(page, {
-        hasMore: page.state.list.hasMore,
-        items: editable.map((p) => ({ id: p.id, title: p.name, subtitle: 'Playlist', cover: sizedArtwork(p.artwork, 120) })),
-      });
-    },
+  render(model, page) {
+    return (
+      <ScrollPage>
+        <Column gap={8} padding={[16, isCompact(page) ? 4 : 16, 0, isCompact(page) ? 4 : 16]}>
+          <Text role="headlineSmall">Add to Apple Music playlist</Text>
+          <ChoiceCard icon="plus" title="New playlist" subtitle="Create one with this song in it." onPress={() => page.dismiss({ createNew: true })} />
+          {pickerBody(model, page)}
+        </Column>
+      </ScrollPage>
+    );
   },
 });

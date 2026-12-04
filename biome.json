@@ -34,7 +34,8 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "preset": "recommended"
+      "preset": "recommended",
+      "a11y": "off"
     }
   },
   "assist": {

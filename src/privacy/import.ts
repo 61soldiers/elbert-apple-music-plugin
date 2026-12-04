@@ -14,7 +14,7 @@
 
 import { ArtistIndex, DAILY_TRACKS_FILE, emptyResult, excludeOwnPlays, IMPORT_PROVIDER, type ParseResult, type Play, PlayActivityImporter } from './parse';
 
-/** Rows per `fs.readCsv` — each batch is one short call into the plugin. */
+/** Rows per CSV read — each batch is one short call into the plugin. */
 const BATCH = 5000;
 
 const dirOf = (p: string) => p.replace(/[\\/][^\\/]*$/, '');

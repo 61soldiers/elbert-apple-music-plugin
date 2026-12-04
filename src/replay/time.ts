@@ -5,10 +5,11 @@ import { formatListenMinutes, groupDigits } from '../format';
 
 export type TimeUnit = 'auto' | 'hours' | 'minutes';
 
-export const TIME_UNITS: { id: TimeUnit; label: string }[] = [
-  { id: 'auto', label: 'Auto' },
-  { id: 'hours', label: 'Hours' },
-  { id: 'minutes', label: 'Minutes' },
+/** The unit switcher's options (a `Segmented`). */
+export const TIME_UNITS: { value: TimeUnit; label: string }[] = [
+  { value: 'auto', label: 'Auto' },
+  { value: 'hours', label: 'Hours' },
+  { value: 'minutes', label: 'Minutes' },
 ];
 
 export const isTimeUnit = (v: unknown): v is TimeUnit => v === 'auto' || v === 'hours' || v === 'minutes';

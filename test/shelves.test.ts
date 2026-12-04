@@ -3,7 +3,7 @@
 
 import { expect, test } from 'bun:test';
 import type { Item, RecommendationGroup, Summary, SummaryIndex } from '../src/orchard/client';
-import { buildShelves, pickSpotlight, RECENT_KEY, replayCard, shelfData, shelfItem } from '../src/shelves';
+import { buildShelves, pickSpotlight, RECENT_KEY, replayCard, shelfData } from '../src/shelves';
 
 const item = (id: string, type = 'albums', name = id): Item => ({ id, type, name, durationMs: 0 });
 const group = (id: string, title: string, items: Item[], reason?: string): RecommendationGroup => ({ id, title, items, reason });
@@ -73,13 +73,6 @@ test('a shelf is capped, and an untitled one still has a heading', () => {
   const [shelf] = buildShelves([group('m', ' ', many)], []);
   expect(shelf.items).toHaveLength(20);
   expect(shelf.title).toBe('Recommended');
-});
-
-test('a tap resolves to the item on the shelf it came from', () => {
-  const shelves = buildShelves(GROUPS, [item('r1')]);
-  expect(shelfItem(shelves, '20', 1)?.id).toBe('s2');
-  expect(shelfItem(shelves, 'nope', 0)).toBeUndefined();
-  expect(shelfItem(shelves, '20', 9)).toBeUndefined();
 });
 
 test('shelf data has a reason flag, never a null', () => {

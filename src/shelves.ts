@@ -135,16 +135,11 @@ export function pickSpotlight(groups: RecommendationGroup[], recent: Item[]): Sp
   return null;
 }
 
-/** What the template draws for one shelf. [delay] staggers the first batch's entrance. */
+/** What Home draws for one shelf. [delay] staggers the first batch's entrance. */
 export function shelfData(shelf: Shelf, delay = 0) {
   const px = shelf.kind === 'feature' ? FEATURE_PX : RAIL_PX;
   const items: Card[] = shelf.items.map((i) => itemCard(i, px));
   return { key: shelf.key, title: shelf.title, reason: shelf.reason, hasReason: !!shelf.reason, kind: shelf.kind, delay, items };
-}
-
-/** The shelf a tap came from, by the key the template echoed back. */
-export function shelfItem(shelves: Shelf[], key: unknown, index: unknown): Item | undefined {
-  return shelves.find((s) => s.key === key)?.items[Number(index)];
 }
 
 // ---- Replay -----------------------------------------------------------------------

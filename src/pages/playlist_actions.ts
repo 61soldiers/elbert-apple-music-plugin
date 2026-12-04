@@ -9,7 +9,7 @@
 
 import type { Song } from '../orchard/client';
 import { deletePlaylist, renamePlaylist, syncMessage, syncToLibrary } from '../playlists';
-import { errorText, routes } from './common';
+import { errorText, type HeaderMenuEntry, routes } from './common';
 
 export interface PlaylistActionTarget {
   libraryId: string;
@@ -18,35 +18,31 @@ export interface PlaylistActionTarget {
   loadAll: () => Promise<Song[]>;
   /** Reorder in place; when absent, reordering opens the library page that can. */
   editOrder?: () => Promise<void>;
-  /** Hide reordering entirely (an empty playlist). */
-  noOrder?: boolean;
   setBusy: (busy: boolean) => void;
   renamed: (name: string) => void;
   /** Leaves the page once the playlist is gone. */
   deleted: () => void;
 }
 
+export type PlaylistAction = 'order' | 'rename' | 'sync' | 'delete';
+
 /**
- * The items of the page header's ⋯ menu (`StickyHeader.menu`), worded and
+ * The entries of the page header's ⋯ menu (`StickyHeader.menu`), worded and
  * ordered as on Elbert's own playlist page. [editing] turns "Reorder or remove
- * songs" into "Done editing".
+ * songs" into "Done editing". The menu can't grey an entry out, so [run] ignores
+ * a pick while the page is busy.
  */
-export function playlistActions(busy: boolean, withOrder: boolean, editing = false) {
+export function playlistMenu(opts: { withOrder: boolean; editing?: boolean; run: (action: PlaylistAction) => unknown }): HeaderMenuEntry[] {
+  const entry = (action: PlaylistAction, label: string, icon: string): HeaderMenuEntry => ({ label, icon, run: () => opts.run(action) });
   return [
-    ...(withOrder
-      ? [
-          editing
-            ? { id: 'order', label: 'Done editing', icon: 'circle-check', disabled: busy }
-            : { id: 'order', label: 'Reorder or remove songs', icon: 'list-checks', disabled: busy },
-        ]
-      : []),
-    { id: 'rename', label: 'Rename', icon: 'pencil-line', disabled: busy },
-    { id: 'sync', label: 'Sync to library', icon: 'folder-sync', busy, disabled: busy },
-    { id: 'delete', label: 'Delete playlist', icon: 'trash-2', destructive: true, disabled: busy },
+    ...(opts.withOrder ? [opts.editing ? entry('order', 'Done editing', 'circle-check') : entry('order', 'Reorder or remove songs', 'list-checks')] : []),
+    entry('rename', 'Rename', 'pencil-line'),
+    entry('sync', 'Sync to library', 'folder-sync'),
+    { ...entry('delete', 'Delete playlist', 'trash-2'), destructive: true },
   ];
 }
 
-export async function runPlaylistAction(id: string, t: PlaylistActionTarget) {
+export async function runPlaylistAction(id: PlaylistAction, t: PlaylistActionTarget) {
   switch (id) {
     case 'rename': {
       const name = await elbert.ui.prompt({ title: 'Rename playlist', hint: 'Playlist name', initial: t.name, confirmLabel: 'Rename' });

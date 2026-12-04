@@ -53,7 +53,7 @@ export interface DetailRow {
   id: string;
   title: string;
   subtitle: string;
-  cover: string;
+  coverUrl: string;
   caption: string;
   disabled: boolean;
 }
@@ -63,7 +63,7 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const caption = (ms: number, plays: number, unit: TimeUnit) => `${formatMinutes(minutesOf(ms), unit)} · ${plural(plays, 'play')}`;
 
 function row(item: Item | undefined, title: string, subtitle: string, cap: string): DetailRow {
-  return { id: item?.id ?? '', title, subtitle, cover: item ? (sizedArtwork(item.artwork, 96) ?? '') : '', caption: cap, disabled: !item };
+  return { id: item?.id ?? '', title, subtitle, coverUrl: item ? (sizedArtwork(item.artwork, 96) ?? '') : '', caption: cap, disabled: !item };
 }
 
 /**
