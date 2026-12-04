@@ -61,8 +61,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: evolvedmesh/elbert-plugin-sdk
-          # Plugin API 2 lives on the SDK's rewrite/gpui branch until it is merged.
-          ref: ${{ vars.SDK_REF || 'rewrite/gpui' }}
+          # The SDK's main (plugin API 2 from 2.0.0); the SDK_REF variable picks another ref.
+          ref: ${{ vars.SDK_REF || 'main' }}
           path: .sdk
 
       - run: mv .sdk ../elbert-plugin-sdk
