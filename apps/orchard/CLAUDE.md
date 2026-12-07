@@ -187,9 +187,12 @@ Two packages, two concerns, one lifecycle:
   namespaces may have none of them usable either. `runner()` picks `native` (user namespaces) → `proot`
   (`ORCHARD_PROOT`) → `qemu` (`ORCHARD_QEMU` + `ORCHARD_GUEST_DIR`, set by the host app); `ORCHARD_RUNNER`
   forces one. The guest is Alpine's `linux-virt` kernel + busybox + four modules, pinned by sha256
-  (`cmd/guestbuild`, needs `mke2fs`); Orchard adds the daemon's Android tree as a second initramfs layer
-  at start (rebuilt when the daemon or base changed) and boots it with QEMU's user-mode network, the
-  four daemon ports forwarded to `127.0.0.1`. Things that cost debugging and are not obvious:
+  (`cmd/guestbuild`, needs `mke2fs`). **Those pins go stale on their own**: Alpine's stable branch keeps only
+  the newest build of a package, so each Alpine update deletes a pinned file and the next release fails at
+  "Building the VM guest". Compare them with Alpine's APKINDEX and bump them with every change, never only
+  when a release has failed (the procedure is in the repository's root `CLAUDE.md`, "Alpine pins"). Orchard
+  adds the daemon's Android tree as a second initramfs layer at start (rebuilt when the daemon or base
+  changed) and boots it with QEMU's user-mode network, the four daemon ports forwarded to `127.0.0.1`. Things that cost debugging and are not obvious:
   - the CPU model must be `Nehalem` (the daemon dies with SIGILL on `qemu64`); KVM (Linux) and HVF (Intel Mac) fall
     back to `tcg`; Windows and Apple Silicon are TCG only (no WHPX), and software emulation still
     downloads a 42 MB lossless track in 18 s;

@@ -38,6 +38,12 @@ internal/store     SQLite (modernc.org/sqlite)
 
 ## Rules that bite
 
+- **Re-check the Alpine pins with every change** (`Pins` in `internal/guest/base.go`: `linux-virt` and
+  `busybox-static`, x86_64 and aarch64). Alpine's stable branch keeps only the newest build of each package,
+  so its updates delete pinned files and the next release fails building the VM guest. Compare each pin with
+  the version in `https://dl-cdn.alpinelinux.org/alpine/v3.24/main/<arch>/APKINDEX.tar.gz` (not with an HTTP
+  status: the CDN serves deleted files from cache for weeks) and bump URL + SHA256 for both architectures in
+  the same pull request. The commands are in the repository's root `CLAUDE.md`, "Alpine pins".
 - **Never log or persist** the API key, Apple credentials, the Music-Token, or a stream URL carrying
   `?api_key=`. Credentials are only ever passed for one login run, then the daemon restarts without them.
 - The daemon's four ports are unauthenticated and must stay on loopback.

@@ -40,6 +40,36 @@ Orchard's response shapes are a contract with the plugin's `apps/plugin/src/orch
 the **same commit**. The plugin's runtime packs are built from `apps/orchard`'s working tree, so commit Orchard
 changes before relying on a pack.
 
+## Alpine pins (check on every change)
+
+The VM guest (macOS and Windows users' only way to run Apple's daemon) is built from Alpine v3.24 packages
+pinned by URL and sha256 in `apps/orchard/internal/guest/base.go` (`Pins`: `linux-virt` and `busybox-static`,
+for x86_64 and aarch64). **Alpine's stable branch keeps only the newest build of each package**, so every Alpine
+update deletes a pinned file, and the next release dies at "Building the VM guest" (it refuses to ship without
+the VM packs). Four kernel bumps (6.18.58 → .59 → .60 → .66) and one busybox bump (r31 → r32) were each found
+only after the files had gone.
+
+So **with every change, to either app, before it is committed**, compare the pins with Alpine's index and bump
+any that differ, in the same pull request:
+
+```shell
+for a in x86_64 aarch64; do
+  curl -fsSL https://dl-cdn.alpinelinux.org/alpine/v3.24/main/$a/APKINDEX.tar.gz | tar -xzO APKINDEX |
+    grep -A1 -xE 'P:(linux-virt|busybox-static)' | paste -sd' ' | sed "s/^/$a: /"
+done
+grep -oE '[a-z0-9_]+/[a-z-]+-[0-9][^/"]*\.apk' apps/orchard/internal/guest/base.go
+```
+
+- **Compare versions, not HTTP status.** `dl-cdn` serves a deleted file from its cache for weeks (busybox
+  r31 answered 200 with a 26-day-old cache hit while every mirror returned 404), so a 200 proves nothing.
+- To bump: change the version in the URL and set `SHA256` to the new file's (`curl -fsSL <url> | sha256sum`;
+  it should match a second mirror, e.g. `dl-2.alpinelinux.org`), for **both** architectures. Then build the
+  guest: `go run ./cmd/guestbuild -arch x86_64 -out <dir> -cache <dir>` in `apps/orchard` (needs `mke2fs`).
+- Commit it as `build(guest): pin Alpine's current <package> (<version>)`. A pin only changes what the next
+  build downloads (published packs already hold the old files), so it must not cut a release of its own; the
+  next `feat:`/`fix:` ships it. A new Alpine *branch* (v3.25) is a deliberate upgrade, not a pin bump: don't
+  move to one in passing.
+
 ## CI and releases
 
 One workflow, `.github/workflows/ci.yml`:
