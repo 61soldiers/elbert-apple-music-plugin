@@ -1,0 +1,34 @@
+{
+  "name": "elbert-apple-music",
+  "private": true,
+  "description": "Apple Music for Elbert: the Elbert plugin and Orchard, the server it talks to",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "workspaces": [
+    "apps/*"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/61soldiers/elbert-apple-music-plugin.git"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev --filter=elbert-apple-music-plugin",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint biome",
+    "biome": "biome check .",
+    "fix": "biome check --write . && turbo run fix",
+    "check": "turbo run typecheck test lint biome validate",
+    "pack": "turbo run pack",
+    "runtime": "bun run --cwd apps/plugin runtime"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.15",
+    "@semantic-release/exec": "^7.1.0",
+    "@semantic-release/git": "^10.0.1",
+    "semantic-release": "^25.0.9",
+    "turbo": "^2.11.14"
+  }
+}

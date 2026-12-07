@@ -28,7 +28,7 @@
 #   ANDROID_KEYSTORE_PASSWORD   its password (also the key's)
 #   ANDROID_KEY_ALIAS           the key (default: elbert)
 #
-#   ORCHARD_SRC_DIR   an Orchard checkout (default: clone ORCHARD_SRC_REPO @ ORCHARD_SRC_REF)
+#   ORCHARD_SRC_DIR   build Orchard from another checkout (default: ../orchard)
 #   ANDROID_HOME      the SDK; needs build-tools (aapt2, d8, zipalign, apksigner), a platform
 #                     and an NDK (ANDROID_NDK_HOME overrides the one found)
 #   RELEASE_REPO      owner/name the APK is published under (default: this repo)
@@ -36,8 +36,6 @@ set -euo pipefail
 
 VERSION=${1:-dev}
 PACKAGE=io.github.soldiers61.elbert.applemusic.runtime
-REPO=${ORCHARD_SRC_REPO:-https://github.com/61soldiers/orchard.git}
-REF=${ORCHARD_SRC_REF:-main}
 RELEASE_REPO=${RELEASE_REPO:-61soldiers/elbert-apple-music-plugin}
 
 # The arm64 wrapper release: Apple's Android music libraries and daemon, plus proot.
@@ -86,13 +84,7 @@ cc=$(ls "$ndk"/toolchains/llvm/prebuilt/*/bin/aarch64-linux-android24-clang)
 for t in go javac keytool unzip readelf gawk python3; do command -v "$t" >/dev/null || fail "$t is required"; done
 
 # ---- Orchard -------------------------------------------------------------------------
-if [ -n "${ORCHARD_SRC_DIR:-}" ]; then
-	src=$(cd "$ORCHARD_SRC_DIR" && pwd)
-else
-	echo "Cloning $REPO @ $REF"
-	git clone --depth 1 --branch "$REF" "$REPO" "$work/orchard" 2>/dev/null || git clone "$REPO" "$work/orchard"
-	src="$work/orchard"
-fi
+src=$(cd "${ORCHARD_SRC_DIR:-$here/../orchard}" && pwd)
 [ -e "$src/cmd/orchard/main.go" ] || fail "$src is not an Orchard checkout"
 
 libs="$work/lib/arm64-v8a"
@@ -101,7 +93,7 @@ echo "Building Orchard (android/arm64)"
 # cgo, not pure Go: a static Go binary reads /etc/resolv.conf for DNS, which Android
 # does not have; the NDK build resolves names through Android's own resolver.
 (cd "$src" && CC="$cc" GOOS=android GOARCH=arm64 CGO_ENABLED=1 \
-	go build -buildvcs=false -trimpath -ldflags="-s -w -buildid=" -o "$libs/liborchard.so" ./cmd/orchard)
+	go build -buildvcs=false -trimpath -ldflags="-s -w -buildid= -X main.version=$VERSION" -o "$libs/liborchard.so" ./cmd/orchard)
 
 # ---- the wrapper release -------------------------------------------------------------
 echo "Fetching the wrapper release"

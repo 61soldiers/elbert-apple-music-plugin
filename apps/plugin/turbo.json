@@ -1,0 +1,12 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  // The SDK comes from ../elbert-plugin-sdk, outside this repository, so Turborepo
+  // can't hash it: a cached bundle, typecheck or manifest check could outlive an SDK
+  // change. These always run.
+  "tasks": {
+    "build": { "cache": false },
+    "typecheck": { "cache": false },
+    "validate": { "cache": false }
+  }
+}

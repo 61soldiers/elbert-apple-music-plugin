@@ -12,7 +12,8 @@
       "!**/release",
       "!**/node_modules",
       "!**/assets",
-      "!elbert-plugin.json"
+      "!**/elbert-plugin.json",
+      "!**/.turbo"
     ]
   },
   "formatter": {

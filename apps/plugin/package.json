@@ -10,23 +10,13 @@
     "dev": "elbert-plugin dev",
     "test": "bun test",
     "typecheck": "tsc -p . && tsc -p test",
-    "lint": "biome check .",
-    "fix": "biome check --write .",
-    "check": "bun run typecheck && bun test && bun run lint && elbert-plugin check",
+    "validate": "elbert-plugin check",
     "pack": "elbert-plugin pack --to release",
-    "build-orchard": "bash tool/build_orchard.sh"
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/61soldiers/elbert-apple-music-plugin.git"
+    "runtime": "bash tool/build_runtime.sh"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.15",
-    "@evolvedmesh/elbert-plugin-sdk": "file:../elbert-plugin-sdk",
-    "@semantic-release/exec": "^7.1.0",
-    "@semantic-release/git": "^10.0.1",
+    "@evolvedmesh/elbert-plugin-sdk": "file:../../../elbert-plugin-sdk",
     "@types/bun": "latest",
-    "semantic-release": "^25.0.9",
     "typescript": "^7.0.2"
   }
 }
