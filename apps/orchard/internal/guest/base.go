@@ -31,9 +31,11 @@ type Package struct {
 
 // Pins are the exact Alpine v3.24 packages the guest is built from. The hashes
 // make a changed or tampered file fail loudly instead of booting something else.
-// A stable branch keeps only the current build of each package, so a kernel
-// update there deletes the pinned URL (a release build got a 404 for 6.18.55):
-// when Fetch fails with a 404, bump the version and the hashes here.
+// A stable branch keeps only the current build of each package, so an update
+// there deletes the pinned URL (a release build got a 404 for 6.18.55), and the
+// CDN can go on serving a deleted file from cache for weeks, so a 200 proves
+// nothing. Keep every pin equal to the version in the branch's APKINDEX, on
+// every change (see the repository's CLAUDE.md, "Alpine pins").
 var Pins = map[string]map[string]Package{
 	"x86_64": {
 		"kernel": {
@@ -41,8 +43,8 @@ var Pins = map[string]map[string]Package{
 			SHA256: "db0e5f5b808c54e45412ed54b198a3116af107f33f0790a710837e75336bfe41",
 		},
 		"busybox": {
-			URL:    "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/busybox-static-1.37.0-r31.apk",
-			SHA256: "b0d6cfc585d7fdd12df359cc5d38d5e45894e9e9e78c4059eb41577d022ec734",
+			URL:    "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/busybox-static-1.37.0-r32.apk",
+			SHA256: "97273277973f6290d6fa1aaf1480d21bef04f5c6ed176517e83ba8ad7129881a",
 		},
 	},
 	"aarch64": {
@@ -51,8 +53,8 @@ var Pins = map[string]map[string]Package{
 			SHA256: "f611b27c9cc359419409febd3b7776bab726def96c5a881a41be214b546cc46e",
 		},
 		"busybox": {
-			URL:    "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/busybox-static-1.37.0-r31.apk",
-			SHA256: "965777e06b94bf11981d5f4ecdfcd577879f4b0dda544294d1dd3f72b217bc75",
+			URL:    "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/busybox-static-1.37.0-r32.apk",
+			SHA256: "677be92640c267bb276d96701dbda9c771fcfea7a08a8b7b43d3b2c67e520834",
 		},
 	},
 }
