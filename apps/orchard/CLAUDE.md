@@ -262,6 +262,15 @@ any future package) independently testable and free of the session state machine
 `Library*` methods ([internal/catalog/library.go](internal/catalog/library.go)) behind
 `/v1/me/library/*`.
 
+**Search goes to `amp-api-edge.music.apple.com`** (`ampSearchBase`), everything else to `amp-api`.
+On `amp-api` a *new* term (one Apple's cache hasn't seen) answers 429 after about three searches and
+stays throttled for minutes: typing into a search box then got nothing but `apple catalog: (429)`,
+while a term searched before (cached) still answered. Measured with one attempt per search, each run after a
+minute's rest: `amp-api` 0 of 12 fresh terms at 1/s, the edge 12 of 12, and 20 of 20 at 0.4 s. Apple's web
+player sends search, search hints and the search landing page to the edge (its bag keys
+`ampMusicAPIDomains/search`, `/searchHints`, `/searchLanding`; `/default` is `amp-api`). An Apple 429
+that outlasts the retries is `503 apple_rate_limited`, not `502 apple_error`.
+
 **Playlist tracks paginate; the download pipeline doesn't get to see that.** `Playlist(ctx, id)`
 fetches metadata plus only the first page of `relationships.tracks` (however big Apple's own
 default page is) and sets `TracksNextCursor` to Apple's own `next` link when there's more —

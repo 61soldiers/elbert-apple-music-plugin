@@ -257,10 +257,13 @@ tier's data turning out unusable after all (falls through to the next tier down 
 entirely; see `ttmlToLRC` in [internal/catalog/lyrics.go](internal/catalog/lyrics.go)).
 
 Catalog failures map to `404 not_found`, `503 apple_not_ready` (not signed in),
-`502 apple_unauthorized` (session expired — sign in again) and `502 apple_error` with Apple's own
+`502 apple_unauthorized` (session expired — sign in again), `503 apple_rate_limited` (Apple is
+throttling the account: try again in a moment) and `502 apple_error` with Apple's own
 detail. A transient failure — a dropped connection, a 429, a 5xx — is retried internally with
 exponential backoff (honouring Apple's `Retry-After` on a 429) before it ever reaches the client;
-`502 apple_error` means retries were exhausted, not that none were tried. Outbound calls to Apple's
+`502 apple_error` and `503 apple_rate_limited` mean retries were exhausted, not that none were tried.
+Search goes to `amp-api-edge.music.apple.com`, as Apple's web player's does; on
+`amp-api.music.apple.com` new search terms are throttled after about three. Outbound calls to Apple's
 catalog API are also paced to `ORCHARD_APPLE_RATE_LIMIT` requests/sec, independently of the 8
 requests Orchard allows in flight at once.
 

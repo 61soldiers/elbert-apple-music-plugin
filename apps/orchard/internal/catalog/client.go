@@ -26,6 +26,13 @@ import (
 
 const (
 	ampBase = "https://amp-api.music.apple.com"
+	// ampSearchBase is where catalog search goes. Apple's web player sends search
+	// (and its hints and landing page) to this edge host, not to ampBase (its
+	// bag's ampMusicAPIDomains/search). On ampBase a fresh term is throttled
+	// after about three searches and stays throttled for minutes, so typing
+	// into a search box gets nothing but 429s; here 20 back-to-back fresh terms
+	// all answered.
+	ampSearchBase = "https://amp-api-edge.music.apple.com"
 	// origin is required; Apple rejects catalog calls without it.
 	origin = "https://music.apple.com"
 
@@ -201,7 +208,7 @@ func (c *Client) Search(ctx context.Context, term string, types []string, limit 
 	q.Set("limit", strconv.Itoa(limit))
 
 	var raw rawSearchResponse
-	if err := c.get(ctx, "/v1/catalog/"+sf+"/search", q, &raw); err != nil {
+	if err := c.get(ctx, ampSearchBase+"/v1/catalog/"+sf+"/search", q, &raw); err != nil {
 		return nil, err
 	}
 

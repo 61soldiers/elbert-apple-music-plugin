@@ -225,7 +225,9 @@ to install.
 - Report a start once really playing, and an end when the track stops being current: `natural`
   within 5 s of the end, else `skipped_forward`.
 - Apple keys Recently Played on the **container**, so pages call `rememberContext(songIds,
-  {kind, id})` when their data loads.
+  {kind, id})` when their data loads. Recently Played lists containers only, so a play with none never
+  shows: a song played on its own (its page, i.e. every search result, or a Home tile) reports its
+  album (`albumContext`), as Apple's own apps do.
 - Opt-out via `orchardPlayHistoryEnabled` (default on). Failures are swallowed.
 - Flushed on `app.lifecycle`.
 

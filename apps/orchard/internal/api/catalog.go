@@ -30,6 +30,11 @@ func (s *Server) catalogError(w http.ResponseWriter, r *http.Request, err error)
 	case errors.Is(err, catalog.ErrUnauthorized):
 		writeError(w, http.StatusBadGateway, "apple_unauthorized",
 			"Apple rejected the stored session; sign in again")
+	case errors.As(err, &apiErr) && apiErr.Status == http.StatusTooManyRequests:
+		// Still throttled after the retries. Said plainly: a client shows
+		// this message as it is.
+		writeError(w, http.StatusServiceUnavailable, "apple_rate_limited",
+			"Apple Music is limiting requests right now; try again in a moment")
 	case errors.As(err, &apiErr):
 		writeError(w, http.StatusBadGateway, "apple_error", apiErr.Error())
 	default:
