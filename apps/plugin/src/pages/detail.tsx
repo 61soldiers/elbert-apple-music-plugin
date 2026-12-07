@@ -22,7 +22,7 @@ import {
   TrackList,
   TracksHeading,
 } from '@evolvedmesh/elbert-plugin-sdk';
-import { type PlayContext, rememberContext } from '../activity';
+import { albumContext, type PlayContext, rememberContext } from '../activity';
 import type { Paged } from '../cache';
 import { album, ownedPlaylist, playlist, playlistTracks, song } from '../data';
 import { formatCount, formatDuration, formatReadableDuration } from '../format';
@@ -141,7 +141,6 @@ async function load(m: Model, page: Page) {
       }
       case 'song': {
         const t = await song(m.id);
-        // A single song genuinely has no container to report plays under.
         m.detail = {
           title: t.name,
           subtitle: t.artistName,
@@ -152,6 +151,7 @@ async function load(m: Model, page: Page) {
           genres: t.genres,
         };
         songs = [t];
+        context = albumContext(t);
         break;
       }
     }

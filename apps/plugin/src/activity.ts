@@ -46,6 +46,13 @@ export function rememberContext(songIds: Iterable<string>, context: PlayContext 
   }
 }
 
+/**
+ * A song played on its own (its page, or a search result) goes in under its
+ * album, as Apple's own apps do: Recently Played only lists containers, so a
+ * play reported without one never shows there.
+ */
+export const albumContext = (song: Pick<Song, 'albumId'>): PlayContext | null => (song.albumId ? { kind: 'album', id: song.albumId } : null);
+
 export const ranToCompletion = (durationMs: number, positionMs: number, slackMs = NATURAL_END_SLACK_MS) => durationMs > 0 && positionMs >= durationMs - slackMs;
 
 let trackId: string | null = null;

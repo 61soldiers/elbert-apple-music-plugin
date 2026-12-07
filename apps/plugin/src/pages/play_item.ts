@@ -3,7 +3,7 @@
 // would have made (cached, so opening it afterwards is free), and only when
 // tapped.
 
-import { type PlayContext, rememberContext } from '../activity';
+import { albumContext, type PlayContext, rememberContext } from '../activity';
 import { album, artist, playlist, song } from '../data';
 import type { Item, Song } from '../orchard/client';
 import { playSongs } from '../playback';
@@ -17,8 +17,10 @@ async function songsOf(item: Item): Promise<{ songs: Song[]; context: PlayContex
       return { songs: (await playlist(item.id)).tracks, context: { kind: 'playlist', id: item.id } };
     case 'artists':
       return { songs: (await artist(item.id)).topSongs, context: { kind: 'artist', id: item.id } };
-    case 'songs':
-      return { songs: [await song(item.id)], context: null };
+    case 'songs': {
+      const s = await song(item.id);
+      return { songs: [s], context: albumContext(s) };
+    }
     default:
       return { songs: [], context: null };
   }
