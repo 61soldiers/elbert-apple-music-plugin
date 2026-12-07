@@ -1,0 +1,8 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // `go build ./...` over several packages only compiles: it is a check, with no output.
+    "build": { "outputs": [] }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "ui": "stream",
+  // Go reads its caches and settings from these; strict env mode would hide them.
+  "globalPassThroughEnv": [
+    "GOPATH",
+    "GOCACHE",
+    "GOMODCACHE",
+    "GOFLAGS",
+    "GOPROXY",
+    "GOTOOLCHAIN",
+    "GOROOT"
+  ],
+  "tasks": {
+    "build": { "outputs": ["dist/**"] },
+    "typecheck": {},
+    "test": {},
+    "lint": {},
+    "validate": {},
+    "fix": { "cache": false },
+    "pack": { "dependsOn": ["build"], "outputs": ["release/*.elbx"], "cache": false },
+    "dev": { "cache": false, "persistent": true },
+    // Biome, over the whole repository (one biome.json at the root). It takes well
+    // under a second, so it isn't worth teaching Turborepo its inputs.
+    "//#biome": { "cache": false }
+  }
+}

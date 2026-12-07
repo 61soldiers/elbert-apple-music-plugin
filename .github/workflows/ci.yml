@@ -1,0 +1,152 @@
+name: CI
+
+# One workflow for the whole repository (the plugin in apps/plugin, Orchard in
+# apps/orchard). Pull requests are checked; a push to a release branch is checked and,
+# when its commits call for one, released. Everything expensive (QEMU on a macOS
+# runner, every Orchard build, the Android pack) only runs for a real release.
+on:
+  push:
+    branches: [main, dev, mvp]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # A newer push to a pull request supersedes the old run; a release run always finishes.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  # Typecheck, tests, Biome, go vet + gofmt and the manifest check. On a pull request
+  # only the workspaces it touches (a change at the root, the lockfile included, still
+  # touches all of them).
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # --affected compares with the base branch, so a pull request needs its history.
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          sdk-ref: ${{ vars.SDK_REF || 'main' }}
+          go: "true"
+      - run: bunx turbo run typecheck test lint biome validate ${{ github.event_name == 'pull_request' && '--affected' || '' }}
+
+  # Ask semantic-release, without publishing anything, whether these commits make a
+  # release and which version. Most pushes don't, and then nothing below runs.
+  plan:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      # A dry run still checks that it could push the tag.
+      contents: write
+    outputs:
+      version: ${{ steps.semrel.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+        with:
+          sdk-ref: ${{ vars.SDK_REF || 'main' }}
+      - id: semrel
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # .releaserc.json's verifyReleaseCmd writes version=… to $GITHUB_OUTPUT.
+        run: bunx --bun semantic-release --dry-run
+
+  # QEMU for the platforms that run Apple's daemon in a VM: Windows and Apple-silicon
+  # Macs, built from source with only what the guest needs (about 4 MB compressed
+  # each). Linux uses user namespaces and needs none; Intel Macs aren't supported. The
+  # result is cached on the build script, so a release that doesn't change it doesn't
+  # rebuild it.
+  qemu:
+    needs: plan
+    if: needs.plan.outputs.version != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: windows-amd64, os: ubuntu-24.04, target: windows }
+          # GitHub retired macos-14; 15 is its Apple-silicon image now.
+          - { id: darwin-arm64, os: macos-15, target: macos }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: apps/plugin/tool/qemu/out/${{ matrix.id }}
+          key: qemu-${{ matrix.id }}-${{ hashFiles('apps/plugin/tool/qemu/build.sh') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: bash apps/plugin/tool/qemu/build.sh ${{ matrix.target }} apps/plugin/tool/qemu/out/${{ matrix.id }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: qemu-${{ matrix.id }}
+          path: apps/plugin/tool/qemu/out/${{ matrix.id }}
+          if-no-files-found: error
+          # Only needed until the release job below packs it.
+          retention-days: 1
+
+  # Version, build the runtime packs from apps/orchard, pack the .elbx and publish the
+  # release. Its assets are the .elbx, the runtime packs and the Android pack: Orchard
+  # ships inside those, so it has no archives of its own.
+  release:
+    needs: [check, plan, qemu]
+    if: needs.plan.outputs.version != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - uses: ./.github/actions/setup
+        with:
+          sdk-ref: ${{ vars.SDK_REF || 'main' }}
+          go: "true"
+
+      # The VM guest is built here, on Linux, with mke2fs (part of the runner image; the
+      # runtime build refuses to release without the VM packs).
+      - run: command -v mkfs.ext4 || { sudo apt-get update && sudo apt-get install -y e2fsprogs; }
+
+      # QEMU for every platform, built above.
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: qemu-*
+          path: apps/plugin/tool/qemu/out
+      - run: |
+          # artifacts unpack as qemu/out/qemu-<id>/…; the build script wants <id>/
+          cd apps/plugin/tool/qemu/out && for d in qemu-*; do mv "$d" "${d#qemu-}"; done
+
+      # The Android runtime pack is signed with one key for good: Android refuses to update
+      # an app signed with another. Without the secret a release simply has no Android pack.
+      - name: Android signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/android.jks"
+            echo "ANDROID_KEYSTORE=$RUNNER_TEMP/android.jks" >> "$GITHUB_ENV"
+          fi
+
+      - name: Run Semantic Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The runner's own Android SDK and NDK build the Android runtime pack.
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'elbert' }}
+        run: bunx --bun semantic-release

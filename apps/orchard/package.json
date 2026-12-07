@@ -1,0 +1,12 @@
+{
+  "name": "orchard",
+  "private": true,
+  "description": "Orchard, the self-hosted Apple Music server the plugin talks to (Go; these scripts only hand off to the go tool)",
+  "license": "MIT",
+  "scripts": {
+    "build": "go build ./...",
+    "test": "go test ./...",
+    "lint": "go vet ./... && gofmt -l . | (! grep .)",
+    "fix": "gofmt -w ."
+  }
+}

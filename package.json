@@ -1,32 +1,34 @@
 {
-  "name": "elbert-apple-music-plugin",
-  "version": "0.1.0",
+  "name": "elbert-apple-music",
   "private": true,
-  "description": "Plugin for elbert music player that adds a simple apple music client",
+  "description": "Apple Music for Elbert: the Elbert plugin and Orchard, the server it talks to",
   "license": "MIT",
   "type": "module",
-  "scripts": {
-    "build": "elbert-plugin build",
-    "dev": "elbert-plugin dev",
-    "test": "bun test",
-    "typecheck": "tsc -p . && tsc -p test",
-    "lint": "biome check .",
-    "fix": "biome check --write .",
-    "check": "bun run typecheck && bun test && bun run lint && elbert-plugin check",
-    "pack": "elbert-plugin pack --to release",
-    "build-orchard": "bash tool/build_orchard.sh"
-  },
+  "packageManager": "bun@1.4.5",
+  "workspaces": [
+    "apps/*"
+  ],
   "repository": {
     "type": "git",
     "url": "https://github.com/61soldiers/elbert-apple-music-plugin.git"
   },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev --filter=elbert-apple-music-plugin",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint biome",
+    "biome": "biome check .",
+    "fix": "biome check --write . && turbo run fix",
+    "check": "turbo run typecheck test lint biome validate",
+    "pack": "turbo run pack",
+    "runtime": "bun run --cwd apps/plugin runtime"
+  },
   "devDependencies": {
     "@biomejs/biome": "^2.5.15",
-    "@evolvedmesh/elbert-plugin-sdk": "file:../elbert-plugin-sdk",
     "@semantic-release/exec": "^7.1.0",
     "@semantic-release/git": "^10.0.1",
-    "@types/bun": "latest",
     "semantic-release": "^25.0.9",
-    "typescript": "^7.0.2"
+    "turbo": "^2.11.14"
   }
 }
