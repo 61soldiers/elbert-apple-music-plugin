@@ -16,13 +16,14 @@
     [
       "@semantic-release/exec",
       {
-        "prepareCmd": "bunx elbert-plugin version ${nextRelease.version} && bash tool/build_runtime.sh ${nextRelease.version} && bash tool/android/build_pack.sh ${nextRelease.version} && bun run build && bun run pack"
+        "verifyReleaseCmd": "[ -z \"$GITHUB_OUTPUT\" ] || echo \"version=${nextRelease.version}\" >> \"$GITHUB_OUTPUT\"",
+        "prepareCmd": "cd apps/plugin && bunx elbert-plugin version ${nextRelease.version} && bash tool/build_runtime.sh ${nextRelease.version} && bash tool/android/build_pack.sh ${nextRelease.version} && bun run build && bun run pack"
       }
     ],
     [
       "@semantic-release/git",
       {
-        "assets": ["elbert-plugin.json"],
+        "assets": ["apps/plugin/elbert-plugin.json"],
         "message": "ci(release): ${nextRelease.version} [skip ci]"
       }
     ],
@@ -31,15 +32,15 @@
       {
         "assets": [
           {
-            "path": "release/*.elbx",
+            "path": "apps/plugin/release/*.elbx",
             "label": "Elbert plugin (.elbx)"
           },
           {
-            "path": "release/android/*.apk",
+            "path": "apps/plugin/release/android/*.apk",
             "label": "Android runtime pack (installed by Elbert on first use)"
           },
           {
-            "path": "release/runtime/*.tar.gz",
+            "path": "apps/plugin/release/runtime/*.tar.gz",
             "label": "Runtime pack (downloaded by the plugin)"
           }
         ]
