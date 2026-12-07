@@ -21,23 +21,24 @@ You need a paid Apple Music subscription. Orchard signs in as you and does the w
 
 ¹ Apple's component is an Android program, so it needs a Linux kernel. On Linux, Orchard hosts it
 itself. macOS and Windows have none, so the app that bundles Orchard supplies a small virtual
-machine for it (QEMU and a guest image, see [docs/reference.md](docs/reference.md)). The release
-archives contain Orchard only. On those systems, use Docker.
+machine for it (QEMU and a guest image, see [docs/reference.md](docs/reference.md)). The `orchard-…`
+downloads contain Orchard only. On those systems, use Docker.
 
 Everything below needs your **Apple ID** and password, for the account with the subscription, and a
 64-bit Intel, AMD or ARM computer.
 
 ## Run the program (Linux)
 
-Download the archive for your processor from the
-[latest release](https://github.com/61soldiers/orchard/releases/latest)
-(`orchard_<version>_linux_amd64.tar.gz` or `…_arm64.tar.gz`), check it against `checksums.txt`, and
-unpack it:
+Orchard is released with the Elbert Apple Music plugin, which runs it for you. To run it yourself,
+download the archive for your processor from the plugin's
+[latest release](https://github.com/61soldiers/elbert-apple-music-plugin/releases/latest)
+(`orchard-linux-amd64.tar.gz` or `orchard-linux-arm64.tar.gz`), check it against the SHA-256 that GitHub
+lists beside it on that page, and unpack it into a folder of its own:
 
 ```shell
-sha256sum -c --ignore-missing checksums.txt
-tar xzf orchard_*_linux_*.tar.gz
-cd orchard_*_linux_*
+sha256sum orchard-linux-*.tar.gz
+mkdir orchard && tar xzf orchard-linux-*.tar.gz -C orchard
+cd orchard
 ```
 
 Start it with an access key of your choosing (24 or more characters; treat it like a password):
@@ -87,16 +88,16 @@ Open a terminal in the folder where you want Orchard, then:
 **Linux / macOS**
 
 ```shell
-git clone https://github.com/61soldiers/orchard.git
-cd orchard
+git clone --depth 1 https://github.com/61soldiers/elbert-apple-music-plugin.git
+cd elbert-apple-music-plugin/apps/orchard
 ./setup.sh
 ```
 
 **Windows** (PowerShell)
 
 ```powershell
-git clone https://github.com/61soldiers/orchard.git
-cd orchard
+git clone --depth 1 https://github.com/61soldiers/elbert-apple-music-plugin.git
+cd elbert-apple-music-plugin\apps\orchard
 powershell -ExecutionPolicy Bypass -File .\setup.ps1
 ```
 
@@ -173,5 +174,12 @@ Configuration options, the full HTTP API, and how the Apple Music component work
 
 ## Releases
 
-Releases are cut automatically from the commit history: see the
-[releases page](https://github.com/61soldiers/orchard/releases) for binaries, notes and checksums.
+Orchard lives in the [Elbert Apple Music plugin's repository](https://github.com/61soldiers/elbert-apple-music-plugin)
+(`apps/orchard`) and is released with it: see its
+[releases page](https://github.com/61soldiers/elbert-apple-music-plugin/releases) for the `orchard-<os>-<arch>`
+downloads and notes. `orchard --version` prints the release it came from. Releases up to v1.0.4 were made from
+the former [61soldiers/orchard](https://github.com/61soldiers/orchard) repository.
+
+If you already run Orchard in Docker from a clone of that old repository, copy its `.env` (your access key) into
+`apps/orchard` in the new one and run `docker compose` there: the project name is pinned, so it keeps the same
+`orchard_orchard-data` volume and your sign-in.

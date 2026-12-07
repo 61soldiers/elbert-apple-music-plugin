@@ -41,8 +41,9 @@ internal/store     SQLite (modernc.org/sqlite)
 - **Never log or persist** the API key, Apple credentials, the Music-Token, or a stream URL carrying
   `?api_key=`. Credentials are only ever passed for one login run, then the daemon restarts without them.
 - The daemon's four ports are unauthenticated and must stay on loopback.
-- A response shape is a contract with the client (the Elbert Apple Music plugin's `src/orchard/client.ts`,
-  in another repo). Changing one means changing that file too.
+- A response shape is a contract with the client (the Elbert Apple Music plugin's
+  `apps/plugin/src/orchard/client.ts`, in this repository). Changing one means changing that file too, in the
+  same commit.
 - Don't reintroduce ffmpeg or any other external program; tagging and remuxing are in-process.
 - The daemon launcher must be exec'd as `./wrapper` from its own directory; the guest's CPU model must be
   `Nehalem`. Both look like arbitrary choices and both are load-bearing (see `CLAUDE.md`).
@@ -51,9 +52,10 @@ internal/store     SQLite (modernc.org/sqlite)
 
 ## Commits and releases
 
-Commit messages are **Conventional Commits**: they decide the next version.
-`feat:` → minor, `fix:` → patch, a `BREAKING CHANGE:` footer → major; `chore:`, `docs:`, `ci:`,
-`test:` and `refactor:` release nothing. `main` is the release branch and is changed through pull
-requests. A push to it runs the tests, tags the version, publishes the GitHub release with notes, builds
-every platform and attaches the archives and `checksums.txt` (see `.github/workflows/release.yml`). Do
+Orchard is `apps/orchard` in the Elbert Apple Music plugin's monorepo; `bun run check` at the root runs
+`go vet`, `gofmt` and `go test` here along with the plugin's checks. Commit messages are **Conventional
+Commits**: they decide the next *plugin* version, which is also Orchard's. `feat:` → minor, `fix:` → patch, a
+`BREAKING CHANGE:` footer → major; `chore:`, `docs:`, `ci:`, `test:` and `refactor:` release nothing. `main` is
+the release branch and is changed through pull requests. A release builds Orchard for every platform into the
+plugin's runtime packs (see the root `.github/workflows/ci.yml`); Orchard has no release archives of its own. Do
 not commit or push unless asked.

@@ -11,7 +11,7 @@ signed-in Apple Music account. This machine already has a container set up and l
 the current source, restart the container, and hit the API with the real key — never re-running
 setup or touching the Apple session.
 
-Run every command from the `orchard` project root (`cd` there first if not already).
+Run every command from `apps/orchard` in this repository (`cd` there first if not already).
 
 ## 1. Confirm there's something to test against
 

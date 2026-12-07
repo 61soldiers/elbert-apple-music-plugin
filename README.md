@@ -25,22 +25,40 @@ use a 2.x release.
 Download `io.github.61soldiers.elbert.apple-music-<version>.elbx` from the latest release and use
 **Settings → Plugins → Add a plugin → Choose file** in Elbert, or drop it on Elbert's window.
 
+## Run Orchard yourself
+
+The plugin starts Orchard for you. To run it on a server of your own instead (or in Docker), see
+[apps/orchard/README.md](apps/orchard/README.md); its downloads are the `orchard-<os>-<arch>.tar.gz` files on
+each release.
+
 ## Develop
+
+This repository holds both halves, as a [Bun](https://bun.sh) workspace run by
+[Turborepo](https://turborepo.com):
+
+```
+apps/plugin     the Elbert plugin (TypeScript, bundled by the SDK into one plugin.js)
+apps/orchard    Orchard, the server the plugin talks to (Go)
+```
 
 ```shell
 bun install
-bun run check            # tsc, bun test, Biome lint/format, manifest check
-bun run fix              # apply Biome's fixes and formatting
-bun run dev              # rebuild on every change
-bun run pack             # release/<id>-<version>.elbx
+bun run check            # tsc, bun test, Biome, go vet + gofmt, go test, manifest check
+bun run fix              # apply Biome's fixes and formatting, and gofmt
+bun run dev              # rebuild the plugin on every change
+bun run runtime          # build Orchard from apps/orchard into the plugin's dev runtime packs (needs Go)
+bun run pack             # apps/plugin/release/<id>-<version>.elbx
 ```
 
-Everything runs on [Bun](https://bun.sh): package manager, runtime, bundler and test runner. The
-SDK is installed from `../elbert-plugin-sdk` (its `main`, 2.0.0 or later: plugin API 2). Orchard is built from a checkout into runtime packs (needs Go):
-`ORCHARD_SRC_DIR=../orchard bash tool/build_runtime.sh`. Load `dist/` in Elbert with
-**Settings → Plugins → Developer → Load development folder**. See [CLAUDE.md](CLAUDE.md) for how the plugin is
-put together.
+Everything runs on Bun: package manager, runtime, bundler and test runner; Orchard also needs Go. The plugin SDK
+is installed from `../elbert-plugin-sdk`, beside this repository (its `main`, 2.0.0 or later: plugin API 2).
+Load `apps/plugin/dist/` in Elbert with **Settings → Plugins → Developer → Load development folder**. See
+[CLAUDE.md](CLAUDE.md), [apps/plugin/CLAUDE.md](apps/plugin/CLAUDE.md) and
+[apps/orchard/CLAUDE.md](apps/orchard/CLAUDE.md) for how it is put together.
+
+Every release carries the plugin (`.elbx`), the runtime packs it downloads (`orchard-*` and `vm-*`) and the
+Android runtime pack. Orchard is released only this way: it has no versions or archives of its own.
 
 ## License
 
-MIT
+MIT (the plugin and Orchard each carry their own `LICENSE`).

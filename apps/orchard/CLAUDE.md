@@ -14,39 +14,37 @@ orchestration approach of [`apple-music-downloader`](https://github.com/zhaarey/
 own contribution is the daemon lifecycle (auto-provisioning, supervision, first-run 2FA), the HTTP
 API, the SQLite-backed job/library store, and hardening (rate limits, retries).
 
-**Known consumer**: the Elbert Apple Music plugin
-([61soldiers/elbert-apple-music-plugin](https://github.com/61soldiers/elbert-apple-music-plugin); Elbert is a
-Flutter music player). It downloads this server's release build, runs it for the user as a hidden child process
-and talks to this API — see its `CLAUDE.md`'s "Orchard, managed" section. Its client, `src/orchard/client.ts`,
-mirrors every response below, so **when you change a response shape here, that file needs the matching
-update** (this file calls it "the plugin's client").
+**Known consumer**: the Elbert Apple Music plugin, which lives beside this server in the same repository
+([61soldiers/elbert-apple-music-plugin](https://github.com/61soldiers/elbert-apple-music-plugin), `apps/plugin`;
+Elbert is a music player). It ships this server inside its runtime packs, runs it for the user as a hidden child
+process and talks to this API — see `apps/plugin/CLAUDE.md`'s "Orchard, managed" section. Its client,
+`apps/plugin/src/orchard/client.ts`, mirrors every response below, so **when you change a response shape here,
+that file needs the matching update, in the same commit** (this file calls it "the plugin's client").
 
-- A git repository (`61soldiers/orchard`), but a young one whose commits are coarse feature drops — this file
-  and [docs/reference.md](docs/reference.md) remain the record of *why*, since `git log` will rarely explain a
-  decision. `main` is the release branch: it is what gets tagged, built and published. Change it through pull
-  requests. `.releaserc.json` also configures `dev` and `mvp` prerelease channels; those branches don't exist
-  until someone creates them.
-- **Commit before bundling.** The plugin builds this source into the runtime pack it ships
-  (`tool/build_runtime.sh` in its repo). With `ORCHARD_SRC_DIR` that builds a local checkout's **working
-  tree**, uncommitted changes included, while its release CI builds a clean checkout of `main`, so anything not
-  committed (and merged) here exists only on the machine that built the local pack — which is how the daemon
-  crash-recovery below came within one `git reset` of being lost.
-- **Releases are automatic** ([.github/workflows/release.yml](.github/workflows/release.yml),
-  [.releaserc.json](.releaserc.json), the same shape as Elbert's). A push to `main` runs the tests, then
-  semantic-release reads the Conventional Commit messages, tags the next version and publishes a GitHub release
-  with generated notes; `dev` and `mvp` get prereleases (`-dev.N`, `-mvptest.N`) with notes and no binaries.
-  On a stable release only, a matrix builds every platform (linux/darwin amd64+arm64, windows amd64, with the
-  version baked in by `-X main.version`) and a publish job attaches the archives plus `checksums.txt`.
-  There is no version file, so no `ci(release):` commit and no protected-branch App token: the default
-  `GITHUB_TOKEN` is enough. So write commit messages for it: `feat:` → minor, `fix:` → patch,
-  `BREAKING CHANGE:` footer → major, and `chore:`/`docs:`/`ci:` release nothing. `orchard --version` prints it.
+- Orchard is `apps/orchard` in that monorepo (Bun workspaces + Turborepo; `package.json` here only hands
+  `build`/`test`/`lint`/`fix` to the go tool, so `bun run check` at the root covers it). It was its own repository,
+  `61soldiers/orchard`, until release v1.0.4; its commit history stays there (it was imported as one commit, so
+  its old `BREAKING CHANGE` couldn't trip the plugin's semantic-release). Its commits were coarse feature drops,
+  so this file and [docs/reference.md](docs/reference.md) remain the record of *why*.
+- **Commit before bundling.** The plugin builds this source into the runtime packs it ships
+  (`apps/plugin/tool/build_runtime.sh`, `bun run runtime` at the root). Locally that builds the **working
+  tree**, uncommitted changes included (the pack's `orchardRef` then ends in `-dirty`), while release CI builds a
+  clean checkout of `main`, so anything not committed (and merged) exists only on the machine that built the
+  local pack — which is how the daemon crash-recovery below came within one `git reset` of being lost.
+- **Releases are the plugin's** (the root `.github/workflows/ci.yml` and `.releaserc.json`). Orchard has no
+  versions, tags or release archives of its own any more: a plugin release builds it for every platform it ships
+  (linux amd64/arm64, darwin arm64, windows amd64, and android arm64 inside the Android pack) with the plugin's
+  version baked in by `-X main.version`, which `orchard --version` prints. Those `orchard-<os>-<arch>.tar.gz`
+  runtime packs are also what a self-hoster downloads. So write commit messages for the plugin's semantic-release:
+  `feat:` → minor, `fix:` → patch, `BREAKING CHANGE:` footer → major, and `chore:`/`docs:`/`ci:` release nothing.
 - Single-tenant: one API key, one Apple session, no user accounts. Every DB row is unscoped.
 - The daemon is Linux `amd64`/`arm64` only — no build for anything else — and Orchard can host it three ways
   (details below, and in "The Apple session"):
   - **natively on Linux**: a child process in a user+mount+PID namespace Orchard creates itself, no container;
   - **in a QEMU guest** that Orchard boots when the host app supplies QEMU and the guest image
-    (`ORCHARD_QEMU`, `ORCHARD_GUEST_DIR`) — this is how macOS, Windows and hardened Linux run it. The release
-    archives contain Orchard alone, so a bare macOS/Windows download can't host the daemon;
+    (`ORCHARD_QEMU`, `ORCHARD_GUEST_DIR`) — this is how macOS, Windows and hardened Linux run it. The
+    `orchard-<os>-<arch>` packs contain Orchard alone (QEMU and the guest are the separate `vm-*` packs), so a
+    bare macOS/Windows download can't host the daemon;
   - **in Docker** (compose): the Docker route for self-hosters on any OS; on macOS and Windows the daemon runs
     inside Docker Desktop's Linux VM (WSL2 on Windows, LinuxKit on macOS). `setup.sh` (Linux/macOS) and
     `setup.ps1` (Windows) drive only this route and refuse to run without Docker. Anything outside a Linux
@@ -216,7 +214,7 @@ Two packages, two concerns, one lifecycle:
     over) is packed as a tar (`seedSession`) and passed through `fw_cfg`; init unpacks it only if the disk
     has none, and `VMSession.LoggedIn` counts it as logged in so the daemon starts at all.
   The QEMU the host supplies is built from source with nothing but the guest's needs (see the plugin's
-  `tool/qemu/build.sh`): ~4–5 MB compressed per OS, and the Windows one needs no DLLs beyond Windows'.
+  `apps/plugin/tool/qemu/build.sh`): ~4–5 MB compressed per OS, and the Windows one needs no DLLs beyond Windows'.
   Verified: Linux/KVM, a Linux host with namespaces blocked (falls back by itself, with the bundled static
   QEMU), Windows (orchard.exe + the minimal Windows QEMU, under Wine, TCG), and **macOS on Apple Silicon and
   Intel in CI** (QEMU built there; the real daemon initialises in the guest under TCG in ~49 s / ~15 s).

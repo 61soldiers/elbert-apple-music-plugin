@@ -1,8 +1,8 @@
 // The Orchard REST client — everything Apple Music goes through.
 //
-// Orchard (github.com/61soldiers/orchard) is a self-hosted server that signs
+// Orchard (apps/orchard in this repository) is a self-hosted server that signs
 // in to a real Apple Music subscription; this plugin only ever talks to its
-// REST API, never to Apple. Shapes mirror orchard/docs/reference.md.
+// REST API, never to Apple. Shapes mirror apps/orchard/docs/reference.md.
 //
 // The API key is a bearer token in a header for requests, and an `api_key`
 // query parameter in stream URLs (Orchard's auth middleware accepts either),

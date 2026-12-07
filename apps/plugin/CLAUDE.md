@@ -1,49 +1,53 @@
 # Elbert Apple Music plugin
 
-Apple Music for [Elbert](../elbert), as an Elbert plugin. Elbert never talks to Apple: this plugin
-talks to **Orchard** (`61soldiers/orchard`, branch `main`), a self-hosted server that signs in to a
-real Apple Music subscription and can stream, download and edit the library. This code used to be
-compiled into Elbert behind `ENABLE_APPLE_MUSIC`. It must keep looking and behaving exactly as it
+Apple Music for [Elbert](../../../elbert), as an Elbert plugin. Elbert never talks to Apple: this plugin
+talks to **Orchard** (`apps/orchard`, beside this app in the same repository; see the root `CLAUDE.md`), a
+self-hosted server that signs in to a real Apple Music subscription and can stream, download and edit the
+library. This code used to be compiled into Elbert behind `ENABLE_APPLE_MUSIC`. It must keep looking and behaving exactly as it
 did then, and existing users' setups must carry on untouched.
 
 - Plugin id `io.github.61soldiers.elbert.apple-music`; section route `/apple-music`.
 - **Desktop and Android** (manifest `platforms`: linux, windows, macos, android). iOS is out of scope;
   Elbert refuses to install the plugin there. Android runs Orchard from a companion APK (see
   "Orchard on Android" below).
-- **Plugin API 2**, for Elbert's Rust + GPUI rewrite (`../elbert`, its `dev` branch until it reaches `main`). The
+- **Plugin API 2**, for Elbert's Rust + GPUI rewrite (`../elbert` beside the repository, its `dev` branch until it reaches `main`). The
   Flutter Elbert (API 1, `.rfwtxt` templates) is served by this plugin's 2.x releases and cannot run
   this code; nothing here keeps an API 1 path.
-- TypeScript and TSX, bundled by `@evolvedmesh/elbert-plugin-sdk` (`../elbert-plugin-sdk`, its
-  `main` from 2.0.0, installed via `file:`) into one `plugin.js` that runs in QuickJS. There are
-  **no** Node, browser or `URL` globals; everything outside the sandbox goes through the global
-  `elbert`.
+- TypeScript and TSX, bundled by `@evolvedmesh/elbert-plugin-sdk` (`../elbert-plugin-sdk` beside the
+  repository, its `main` from 2.0.0, installed via `file:../../../elbert-plugin-sdk`) into one `plugin.js` that
+  runs in QuickJS. There are **no** Node, browser or `URL` globals; everything outside the sandbox goes through
+  the global `elbert`.
 - A page's `render` returns Elbert's own components, imported from the SDK. `src/components.ts` there
   has their props, `docs/components.md` and `docs/api.md` explain them, and what they actually do is in
   Elbert's `crates/elbert-app/src/plugins/render/`.
 - **Bun is the whole toolchain** (package manager, the SDK CLI's runtime and bundler, test runner);
-  don't add npm/pnpm/Node tooling or esbuild. Biome lints and formats (`biome.json`); keep it clean,
+  don't add npm/pnpm/Node tooling or esbuild. Biome lints and formats (the root `biome.json`); keep it clean,
   and give any `biome-ignore` a reason. `src/` must not see Bun types — it runs in QuickJS.
 - Commit messages are Conventional Commits (semantic-release). Don't commit or push unless asked.
+
+From the repository root (Turborepo runs each task where it applies; `--filter=elbert-apple-music-plugin`
+narrows one to this app):
 
 ```shell
 bun install
 bun run typecheck         # tsc over src/ (sandbox types only) and test/ (Bun types)
-bun test                  # the privacy-export parser, Home's shelves, Replay's arithmetic
-bun run lint              # biome check; `bun run fix` applies fixes and formatting
+bun run test              # the privacy-export parser, Home's shelves, Replay's arithmetic (and Orchard's go test)
+bun run lint              # Biome over the repository, go vet + gofmt; `bun run fix` applies fixes and formatting
 bun run check             # all of the above + `elbert-plugin check` (manifest, permissions, icons) — what CI runs
-bun run build             # dist/plugin.js
-bun run pack              # release/<id>-<version>.elbx
+bun run build             # apps/plugin/dist/plugin.js
+bun run pack              # apps/plugin/release/<id>-<version>.elbx
+bun run runtime           # dev runtime packs from apps/orchard into assets/runtime/ (needs Go)
 ```
 
 To try it, run `bun run dev` (watch mode) and use Elbert → Settings → Plugins → Developer → "Load
-development folder" on `dist/`. Elbert watches it, restarts the plugin on rebuild and prints its log
+development folder" on `apps/plugin/dist/`. Elbert watches it, restarts the plugin on rebuild and prints its log
 and errors in the `dev` terminal.
 
 ## Layout
 
 ```
 src/
-  orchard/client.ts    Orchard REST client + models (mirrors orchard/docs/reference.md)
+  orchard/client.ts    Orchard REST client + models (mirrors apps/orchard/docs/reference.md)
   orchard/managed.ts   running Orchard for the user as a child process (no Docker)
   connection.ts        settings, API key, connect/disconnect, session-status polling
   cache.ts             TTL cache + Paged<T> (loadMore swallows errors, loadAll throws)
@@ -71,11 +75,11 @@ history if needed (`lib/apple_music/`, `lib/pages/apple_music/`, `lib/providers/
 `lib/services/{orchard_*,managed_orchard_service,apple_music_*}`,
 `lib/widgets/settings/apple_music_settings_section.dart`, `lib/utils/apple_privacy_import.dart`).
 
-**Releases.** semantic-release on `main`/`dev`/`mvp` bumps the manifest, fetches the Orchard source,
-packs the `.elbx` and attaches it. The
-workflow checks out `@evolvedmesh/elbert-plugin-sdk` beside this repo (its `main` unless the
+**Releases.** semantic-release on `main`/`dev`/`mvp` (root `.releaserc.json`, `.github/workflows/ci.yml`)
+bumps the manifest, builds the runtime packs from `apps/orchard`, packs the `.elbx` and attaches them. The
+workflow checks out `@evolvedmesh/elbert-plugin-sdk` beside the repository (its `main` unless the
 `SDK_REF` repository variable says otherwise), because `package.json` depends on
-`file:../elbert-plugin-sdk`. **A release made from this code is unusable on the Flutter Elbert**, so
+`file:../../../elbert-plugin-sdk`. **A release made from this code is unusable on the Flutter Elbert**, so
 don't release it as the latest release of a channel those users install from.
 
 ## Compatibility with the built-in version (do not break)
@@ -104,8 +108,9 @@ don't release it as the latest release of a channel those users install from.
     volume copies the session, database and library out of it once (`migrateLegacy`), stops the old
     container and sets `--restart=no` so it can't take the port back, and leaves the volume as a backup.
     Docker is only ever *read* for this, and a machine without it skips the step.
-- **Orchard changes** are committed to orchard `main`, and then the bundle is regenerated
-  (`tool/build_runtime.sh` builds the working tree, dirty or not — commit first).
+- **Orchard changes** are made in `apps/orchard`, in the same commit as any matching change to
+  `src/orchard/client.ts`. `tool/build_runtime.sh` builds its working tree, dirty or not (the pack's
+  `orchardRef` says `-dirty`) — commit first.
 
 ## Orchard on Android
 
@@ -151,7 +156,7 @@ to install.
   **macOS (Apple silicon) and Windows** always use the VM. **Intel Macs are not supported** (no pack): they get
   a clear "connect to a remote Orchard" message. QEMU is built from source with only what the guest needs
   (`tool/qemu/build.sh`; Windows ~4 MB and macOS ~3.7 MB compressed; TCG only on both). Details and the traps
-  are in Orchard's CLAUDE.md.
+  are in Orchard's CLAUDE.md (`apps/orchard/CLAUDE.md`).
 - **Only Linux has a Docker volume to move over**; macOS/Windows users sign in again. (If an old Docker
   container is still holding port 8080 there, it is used as it is, like any hand-run Orchard.)
 - **Android:** see "Orchard on Android" below.
