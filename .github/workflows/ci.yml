@@ -34,6 +34,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
+          sdk-ref: ${{ vars.SDK_REF || 'main' }}
           go: "true"
       - run: bunx turbo run typecheck test lint biome validate ${{ github.event_name == 'pull_request' && '--affected' || '' }}
 
@@ -52,6 +53,8 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup
+        with:
+          sdk-ref: ${{ vars.SDK_REF || 'main' }}
       - id: semrel
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -112,6 +115,7 @@ jobs:
 
       - uses: ./.github/actions/setup
         with:
+          sdk-ref: ${{ vars.SDK_REF || 'main' }}
           go: "true"
 
       # The VM guest is built here, on Linux, with mke2fs (part of the runner image; the

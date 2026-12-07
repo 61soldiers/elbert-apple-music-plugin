@@ -4,6 +4,11 @@ description: >
   where package.json's file: dependency expects it) and, optionally, Go for Orchard.
 
 inputs:
+  sdk-ref:
+    description: >
+      The SDK ref to build against: its main (plugin API 2 from 2.0.0). Workflows pass the
+      SDK_REF repository variable here (a composite action can't read `vars` itself).
+    default: main
   go:
     description: Also set up Go, from apps/orchard/go.mod, with its module and build caches.
     default: "false"
@@ -17,8 +22,7 @@ runs:
     - uses: actions/checkout@v7
       with:
         repository: evolvedmesh/elbert-plugin-sdk
-        # The SDK's main (plugin API 2 from 2.0.0); the SDK_REF variable picks another ref.
-        ref: ${{ vars.SDK_REF || 'main' }}
+        ref: ${{ inputs.sdk-ref }}
         path: .sdk
         persist-credentials: false
     - shell: bash
